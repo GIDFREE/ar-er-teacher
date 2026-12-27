@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AR ER teacher · אפליקציית לימוד לרפואה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#f4f1ea;--bone:#efe6cf;--mus:#e0533d;--ves:#4a86ff;--org:#f08aa8;--panel:rgba(12,15,20,.8)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#07090c;color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;pointer-events:none}
+video{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none;flex-wrap:wrap}
+.top .g{display:flex;gap:6px}
+.pill{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;pointer-events:auto}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:24px 10px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(transparent,rgba(0,0,0,.8) 40%);display:flex;flex-direction:column;gap:8px}
+.bar.min{background:none;padding-top:0}.bar.min>*:not(.keep){display:none}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:600 15px Heebo,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1.5px solid rgba(255,255,255,.2);border-radius:14px;min-height:44px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.chip .dot{width:13px;height:13px;border-radius:50%;background:var(--c);flex:none}
+.chip[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.chip[aria-pressed=false]{opacity:.5}
+.chip[aria-pressed=false] .dot{background:transparent;border:2px solid var(--c)}
+.small{font-size:14px;min-height:40px;padding:0 11px}
+label.sl{display:flex;align-items:center;gap:10px;justify-content:center;font-size:14px}
+input[type=range]{width:min(50vw,230px);accent-color:#fff;height:28px}
+.start{position:fixed;left:0;right:0;bottom:0;padding:22px 20px calc(env(safe-area-inset-bottom) + 22px);background:linear-gradient(transparent,#07090c 22%);text-align:center}
+.start h1{font-size:clamp(28px,8vw,42px);line-height:1.05;margin:0 0 8px;font-weight:800}
+.start p{margin:0 auto 16px;max-width:34em;color:#c9c4b8;font-size:15px}
+.start .go{background:#f4f1ea;color:#111;border:0;font-size:17px;min-height:52px;padding:0 26px}
+.start .vtag{display:inline-block;margin:0 0 10px;font-size:13px;color:#1a0b10;background:var(--org);border-radius:999px;padding:3px 12px;font-weight:600}
+.start .sub{margin:-4px auto 10px;color:#f4f1ea;font-size:17px;font-weight:600}
+.err{color:#ffb4a6;font-size:14px;margin-top:12px;min-height:1em}
+.hint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(10,12,16,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1.5px solid rgba(255,255,255,.25);border-radius:18px;padding:14px 18px;font-size:16px;font-weight:600;line-height:1.4;text-align:center;width:min(84vw,360px);pointer-events:none}
+.hint small{display:block;font-weight:400;font-size:14px;color:#c9c4b8;margin-top:4px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<canvas id="gl"></canvas>
+<canvas id="lv"></canvas>
+<video id="vid" playsinline muted autoplay></video>
+
+<div class="top">
+  <span class="pill" id="status">הדגמה</span>
+  <div class="g">
+    <button class="pill small" id="trackBtn" type="button">מעקב: אוטומטי</button>
+    <button class="pill small" id="sideBtn" type="button">צד: אוטומטי</button>
+  </div>
+</div>
+
+<div class="hint hide" id="hint"></div>
+<div class="bar hide" id="bar">
+  <div class="row">
+    <button class="chip" id="cBones" type="button" aria-pressed="true" style="--c:var(--bone)"><span class="dot"></span>עצמות</button>
+    <button class="chip" id="cMus" type="button" aria-pressed="true" style="--c:var(--mus)"><span class="dot"></span>שרירים וגידים</button>
+    <button class="chip" id="cVes" type="button" aria-pressed="true" style="--c:var(--ves)"><span class="dot"></span>כלי דם</button>
+    <button class="chip" id="cOrg" type="button" aria-pressed="true" style="--c:var(--org)"><span class="dot"></span>איברים</button>
+  </div>
+  <div class="row">
+    <button class="small" id="lblBtn" type="button" aria-pressed="true">שמות: פועל</button>
+    <button class="small" id="flipBtn" type="button">מצלמה קדמית</button>
+    <button class="small" id="camBtn" type="button">הפעל מצלמה</button>
+  </div>
+  <label class="sl">עמעום עור <input id="dim" type="range" min="0" max="0.85" step="0.05" value="0.35"></label>
+  <div class="row keep"><button class="small" id="minBtn" type="button">הסתר פקדים</button></div>
+</div>
+
+<div class="start" id="start">
+  <span class="vtag">גרסה 7.2 · איברים פנימיים</span>
+  <h1>AR ER teacher</h1>
+  <p class="sub">אפליקציית לימוד לרפואה</p>
+  <p>כוונו את המצלמה האחורית אל אדם שעומד במרחק 2–3 מטרים, או אל כף יד מקרוב. עצמות, שרירים וגידים, כלי דם ואיברים פנימיים (מוח, עיניים, לב, ריאות, כבד, קיבה וכליות) יופיעו עליו ויזוזו איתו. מאחור רצה הדגמה מדומה.</p>
+  <div class="row">
+    <button class="go" id="goCam" type="button">מצלמה אחורית</button>
+    <button id="goSelfie" type="button">מצלמה קדמית</button>
+    <button id="goDemo" type="button">המשך בהדגמה</button>
+  </div>
+  <div class="err" id="err"></div>
+</div>
+
+<script>
+function ORGAN_LIB(){
+/* Procedural organs: each organ is a signed distance field (smooth unions of
+   round cones, ellipsoids and tubes), meshed with surface nets. Every vertex
+   carries a region, which gives its natural colour, its zone colour and its label. */
+const sqrt=Math.sqrt,abs=Math.abs,max=Math.max,min=Math.min,sin=Math.sin;
+let R=0; /* region of the last field evaluation */
+const cl=(x,a,b)=>x<a?a:x>b?b:x;
+function smin(a,b,k){const h=cl(.5+.5*(b-a)/k,0,1);return b+(a-b)*h-k*h*(1-h)}
+function rc(x,y,z,a,b,ra,rb){ /* round cone, exact (iq) */
+  const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],px=x-a[0],py=y-a[1],pz=z-a[2];
+  const l2=bx*bx+by*by+bz*bz,rr=ra-rb,a2=l2-rr*rr,il2=1/l2;
+  const yy=px*bx+py*by+pz*bz,zz=yy-l2;
+  const qx=px*l2-bx*yy,qy=py*l2-by*yy,qz=pz*l2-bz*yy,x2=qx*qx+qy*qy+qz*qz;
+  const y2=yy*yy*l2,z2=zz*zz*l2,k=Math.sign(rr)*rr*rr*x2;
+  if(Math.sign(zz)*a2*z2>k)return sqrt(x2+z2)*il2-rb;
+  if(Math.sign(yy)*a2*y2<k)return sqrt(x2+y2)*il2-ra;
+  return (sqrt(x2*a2*il2)+yy*rr)*il2-ra;
+}
+function ell(x,y,z,c,r){const px=(x-c[0])/r[0],py=(y-c[1])/r[1],pz=(z-c[2])/r[2],k0=sqrt(px*px+py*py+pz*pz),
+  qx=px/r[0],qy=py/r[1],qz=pz/r[2],k1=sqrt(qx*qx+qy*qy+qz*qz)||1e-6;return k0*(k0-1)/k1}
+function tube(x,y,z,pts,r0,r1){let d=1e9;const n=pts.length-1;
+  for(let i=0;i<n;i++){const ra=r0+(r1-r0)*i/n,rb=r0+(r1-r0)*(i+1)/n;d=min(d,rc(x,y,z,pts[i],pts[i+1],ra,rb))}return d}
+function cyl(x,y,z,c,r,h){const dx=sqrt((x-c[0])**2+(y-c[1])**2)-r,dz=abs(z-c[2])-h;return min(max(dx,dz),0)+sqrt(max(dx,0)**2+max(dz,0)**2)}
+/* value noise */
+function hash(i,j,k){let h=(i*374761393+j*668265263+k*1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))&0xffff)/32767.5-1}
+function noise(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),fx=x-i,fy=y-j,fz=z-k,
+  u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),w=fz*fz*(3-2*fz),L=(a,b,t)=>a+(b-a)*t;
+  return L(L(L(hash(i,j,k),hash(i+1,j,k),u),L(hash(i,j+1,k),hash(i+1,j+1,k),u),v),
+           L(L(hash(i,j,k+1),hash(i+1,j,k+1),u),L(hash(i,j+1,k+1),hash(i+1,j+1,k+1),u),v),w)}
+const groove=(t,w,a)=>{const q=abs(t);return q<w?a*(1-q/w)*(1-q/w):0};
+
+/* ---------------- organs ---------------- */
+const O={};
+
+/* HEART, anterior view: +x is the patient's left, +y up, +z toward the viewer */
+O.heart={
+  box:[[-.85,-1.0,-.8],[.85,1.2,.75]],n:96,cut:{n:[0,0,1],d:.04},cutView:[0,0],view:[.35,.1],
+  reg:{lv:['#b5302a','#d9443a','חדר שמאל'],rv:['#c03b33','#e08a2e','חדר ימין'],ra:['#a33238','#7d5bc9','עלייה ימנית'],la:['#ad353a','#d3569b','עלייה שמאלית'],
+    ao:['#d23a2e','#d23a2e','אבי העורקים'],pa:['#3d63c9','#3d63c9','גזע עורק הריאה'],vc:['#3555b0','#3555b0','וריד נבוב'],pv:['#b8464a','#b8464a','ורידי הריאה'],
+    cav:['#5a1612','#4a1410','חלל'],cor:['#e2b04a','#e2b04a','עורקים כליליים'],fat:['#e8c98a','#e8c98a','שומן']},
+  labels:[['חדר שמאל','lv',[.4,-.35,.3],0],['חדר ימין','rv',[-.05,-.3,.5],0],['עלייה ימנית','ra',[-.7,.12,.2],0],['עלייה שמאלית','la',[.5,.3,-.2],0],
+    ['אבי העורקים','ao',[.1,.95,.1],0],['גזע עורק הריאה','pa',[.0,.6,.45],0],['וריד נבוב עליון','vc',[-.6,.9,.1],0],['וריד נבוב תחתון','vc',[-.45,-.75,.1],0],
+    ['עורק כלילי','cor',[.05,-.15,.6],0],
+    ['חלל החדר השמאלי','cav',[.2,-.2,.04],1],['חלל החדר הימני','cav',[-.2,-.25,.04],1],['מחיצה בין החדרים','lv',[.03,-.3,.04],1],['חלל העלייה הימנית','cav',[-.5,.1,.04],1]],
+  f(x,y,z,need){
+    const lv=rc(x,y,z,[-.02,.05,-.12],[.42,-.66,.02],.42,.11);
+    const rv=rc(x,y,z,[-.22,.02,.16],[.22,-.58,.24],.37,.1);
+    const ra=rc(x,y,z,[-.52,.24,.02],[-.48,-.12,.06],.27,.23);
+    const la=rc(x,y,z,[.06,.34,-.36],[.3,.3,-.36],.25,.21);
+    const ao=min(tube(x,y,z,[[0,.18,0],[-.02,.72,.02],[.12,.92,-.12],[.3,.82,-.32],[.34,.4,-.45],[.34,-.4,-.48]],.14,.12),
+      tube(x,y,z,[[-.02,.86,-.05],[-.1,1.15,-.05]],.05,.045),tube(x,y,z,[[.13,.95,-.15],[.14,1.17,-.15]],.045,.04),tube(x,y,z,[[.26,.9,-.27],[.32,1.12,-.27]],.045,.04));
+    const pa=min(tube(x,y,z,[[-.05,.12,.32],[.02,.4,.34],[.06,.58,.22]],.12,.11),tube(x,y,z,[[.06,.58,.22],[-.2,.62,.0],[-.55,.56,-.1]],.09,.08),tube(x,y,z,[[.06,.58,.22],[.35,.6,.0],[.62,.5,-.12]],.085,.075));
+    const vc=min(tube(x,y,z,[[-.5,.3,.02],[-.52,1.0,0]],.11,.11),tube(x,y,z,[[-.47,-.2,.0],[-.44,-.8,-.05]],.11,.11));
+    const pv=min(tube(x,y,z,[[.1,.38,-.42],[-.15,.5,-.6]],.06,.055),tube(x,y,z,[[.1,.24,-.45],[-.15,.2,-.65]],.06,.055),tube(x,y,z,[[.3,.38,-.44],[.6,.48,-.58]],.06,.055),tube(x,y,z,[[.3,.24,-.45],[.6,.18,-.6]],.06,.055));
+    const cor=min(tube(x,y,z,[[-.05,.25,.25],[-.02,.05,.52],[.15,-.35,.48],[.36,-.68,.18]],.035,.025),tube(x,y,z,[[-.25,.18,.28],[-.52,-.05,.3],[-.35,-.45,.32]],.032,.024));
+    let d=smin(lv,rv,.08);d=smin(d,ra,.1);d=smin(d,la,.1);
+    const body=d;
+    d=smin(d,ao,.05);d=smin(d,pa,.05);d=smin(d,vc,.05);d=smin(d,pv,.04);
+    const dc=min(d,cor-.004);
+    /* cavities */
+    const clv=rc(x,y,z,[.0,.04,-.12],[.34,-.54,.0],.29,.04),crv=rc(x,y,z,[-.25,.02,.18],[.12,-.48,.25],.25,.04);
+    const cra=rc(x,y,z,[-.52,.24,.02],[-.48,-.12,.06],.19,.15),cla=rc(x,y,z,[.06,.34,-.36],[.3,.3,-.36],.17,.13);
+    const lum=min(tube(x,y,z,[[0,.18,0],[-.02,.72,.02],[.12,.92,-.12],[.3,.82,-.32],[.34,.4,-.45],[.34,-.42,-.48]],.085,.07),
+      tube(x,y,z,[[-.05,.12,.32],[.02,.4,.34],[.06,.58,.22],[-.2,.62,.0],[-.56,.56,-.1]],.062,.04),tube(x,y,z,[[.06,.58,.22],[.35,.6,.0],[.63,.5,-.12]],.045,.038),
+      tube(x,y,z,[[-.5,.3,.02],[-.52,1.02,0]],.07,.07),tube(x,y,z,[[-.47,-.2,.0],[-.44,-.82,-.05]],.07,.07));
+    const cav=min(min(clv,crv),min(min(cra,cla),lum));
+    const out=max(dc,-cav);
+    if(need){
+      if(cav<.015)R='cav';
+      else if(cor-.004<d+.002)R='cor';
+      else{const m=min(lv,rv,ra,la,ao,pa,vc,pv);
+        R=m===ao?'ao':m===pa?'pa':m===vc?'vc':m===pv?'pv':m===ra?'ra':m===la?'la':(lv<rv?'lv':'rv');
+        if(body>d+.03&&(R==='ao'||R==='pa'))R=R;}
+    }
+    return out;
+  }
+};
+
+/* BRAIN: +z anterior, +x the patient's left, +y up */
+O.brain={
+  box:[[-.85,-1.0,-1.0],[.85,.75,1.0]],n:104,cut:{n:[1,0,0],d:0},cutView:[-Math.PI/2,0],view:[-.9,.15],
+  reg:{fr:['#d6a59e','#4f8bd6','אונה מצחית'],pa:['#d3a29b','#e6b44c','אונה קודקודית'],te:['#cf9d97','#5bb36a','אונה רקתית'],oc:['#d1a09a','#d05f8a','אונה עורפית'],
+    cb:['#c98e88','#9b6fd6','מוח קטן'],bs:['#e2c2a6','#e09a4a','גזע המוח'],wm:['#f1e7da','#f1e7da','חומר לבן'],cc:['#fbf6ee','#fbf6ee','גוף מיוזע'],
+    th:['#b98f8a','#c77b6a','תלמוס'],ve:['#4a6fa8','#4a6fa8','חדרי המוח'],cbw:['#efe2d2','#efe2d2','חומר לבן במוח הקטן']},
+  labels:[['אונה מצחית','fr',[.45,.3,.75],0],['אונה קודקודית','pa',[.45,.55,-.3],0],['אונה רקתית','te',[.7,-.25,.2],0],['אונה עורפית','oc',[.3,.15,-.9],0],
+    ['מוח קטן','cb',[.35,-.45,-.75],0],['גזע המוח','bs',[.1,-.8,-.25],0],['חריץ מרכזי','pa',[.6,.45,.1],0],
+    ['גוף מיוזע','cc',[0,.2,.05],1],['תלמוס','th',[0,-.05,-.1],1],['חדרי המוח','ve',[0,.06,.18],1],['גשר','bs',[0,-.42,-.12],1],['חומר לבן','wm',[0,.35,.45],1]],
+  f(x,y,z,need){
+    const ax=abs(x);
+    const hemi=ell(ax,y,z,[.36,.12,0],[.37,.5,.84]);
+    const temp=ell(ax,y,z,[.52,-.22,.1],[.23,.21,.46]);
+    let cer=smin(hemi,temp,.06);
+    /* the two hemispheres meet with a fissure */
+    cer=max(cer,.012-ax+ (y>-.05?0:.03)) ; cer=min(cer,ell(x,y,z,[0,.02,-.08],[.12,.16,.4]));
+    /* central sulcus and gyri */
+    const cs=z-(.2-.357*(y+.1));
+    let gy=groove(noise(x*5.2+11,y*5.2,z*5.2)*1.0,.17,.055)+groove(noise(x*9+3,y*9,z*9),.12,.02);
+    if(y>-.1&&ax>.05)gy+=groove(cs,.04,.07);
+    /* lateral fissure between temporal and frontal/parietal */
+    gy+=groove(temp-hemi,.03,.06)*(ax>.3?1:0);
+    const outer=cer+gy;
+    const cb=ell(x,y,z,[0,-.4,-.62],[.46,.23,.3])+groove(sin((y+.35*z)*48),.35,.018)+.012*abs(sin(x*8));
+    const bs=min(rc(x,y,z,[0,-.12,-.2],[0,-.9,-.36],.16,.1),ell(x,y,z,[0,-.42,-.12],[.17,.15,.17]));
+    const cc=tube(x,y,z,[[0,.04,.42],[0,.2,.2],[0,.22,-.12],[0,.1,-.38]],.06,.07);
+    const th=ell(ax,y,z,[.1,-.04,-.1],[.11,.1,.18]);
+    const ve=min(tube(ax,y,z,[[.07,.08,.38],[.08,.1,.05],[.09,.06,-.3],[.2,-.12,-.35]],.04,.025),ell(x,y,z,[0,-.08,-.05],[.025,.08,.12]));
+    let d=smin(outer,cb,.03);d=smin(d,bs,.06);d=min(d,cc);d=min(d,th);
+    const out=max(d,-ve);
+    if(need){
+      if(ve<.015)R='ve';
+      else if(cc<=d+.001)R='cc';
+      else if(th<=d+.001&&th<outer+.04)R='th';
+      else{
+        const m=min(outer,cb,bs);
+        if(m===bs)R='bs';
+        else if(m===cb)R=cb<-.07?'cbw':'cb';
+        else if(cer<-.07)R='wm';
+        else if(temp<hemi+.02&&y<.0)R='te';
+        else if(cs>0)R='fr';
+        else if(z<-.5+.15*y)R='oc';
+        else R='pa';
+      }
+    }
+    return out;
+  }
+};
+
+/* LUNGS: +x the patient's left, the left lung has two lobes and the cardiac notch */
+O.lungs={
+  box:[[-1.0,-.75,-.6],[1.0,1.25,.6]],n:88,cut:{n:[0,0,1],d:.02},cutView:[0,0],view:[.3,.05],
+  reg:{ru:['#e8a3a0','#e57b73','אונה עליונה'],rm:['#e29b98','#e8b04e','אונה אמצעית'],rl:['#dc9592','#6aa4d8','אונה תחתונה'],
+    lu:['#e8a3a0','#e57b73','אונה עליונה'],ll:['#dc9592','#6aa4d8','אונה תחתונה'],tr:['#e9ddcc','#e9ddcc','קנה הנשימה'],br:['#e0cfb6','#e0cfb6','סימפון'],
+    in:['#f0c4bf','#f0c4bf','רקמת ריאה'],lum:['#7a3a32','#7a3a32','חלל']},
+  labels:[['קנה הנשימה','tr',[0,1.0,.15],0],['אונה עליונה','ru',[-.55,.5,.4],0],['אונה אמצעית','rm',[-.62,-.02,.4],0],['אונה תחתונה','rl',[-.62,-.35,.3],0],
+    ['אונה עליונה','lu',[.6,.45,.4],0],['אונה תחתונה','ll',[.65,-.3,.3],0],['שקע הלב','lu',[.2,-.15,.4],0],
+    ['סימפון ראשי','br',[-.25,.32,.02],1],['סימפון ראשי','br',[.27,.3,.02],1],['רקמת ריאה','in',[-.6,-.1,.02],1]],
+  f(x,y,z,need){
+    const s=x<0?-1:1,ax=abs(x),zz=z/.82;
+    let lung=rc(ax,y,zz,[.42,.76,0],[.5,-.3,.02],.2,.43);
+    lung=smin(lung,ell(ax,y,z,[.5,-.12,0],[.42,.45,.36]),.15);
+    lung=max(lung,-(ax-.13));
+    lung=-smin(-lung,ell(ax,y,z,[.48,-1.0,0],[.6,.55,.6]),.08);
+    if(s>0)lung=-smin(-lung,ell(x,y,z,[.16,-.18,.32],[.22,.3,.3]),.06);
+    /* fissures */
+    const fo=y-(.32-.9*(z+.25))*.6-(-.02);
+    const fh=y-.1;
+    let gr=groove(fo,.02,.03);
+    if(s<0&&fo>0)gr+=groove(fh,.02,.03);
+    const outer=lung+gr;
+    const tr=tube(x,y,z,[[0,1.22,.08],[0,.46,.05]],.085,.085)+.008*max(0,sin(y*55));
+    const br=min(tube(x,y,z,[[0,.47,.05],[-.3,.3,.02],[-.42,.05,.0],[-.5,-.3,.0]],.065,.03),tube(x,y,z,[[0,.47,.05],[.32,.28,.02],[.46,.0,.0],[.5,-.3,0]],.06,.03),
+      tube(x,y,z,[[-.3,.3,.02],[-.42,.55,.02],[-.42,.75,0]],.04,.022),tube(x,y,z,[[.32,.28,.02],[.44,.55,.02],[.44,.75,0]],.04,.022),
+      tube(x,y,z,[[-.42,.05,0],[-.65,-.05,0],[-.75,-.25,0]],.035,.02),tube(x,y,z,[[.46,0,0],[.7,-.08,0],[.78,-.25,0]],.035,.02),
+      tube(x,y,z,[[-.42,.05,0],[-.62,.15,.05]],.03,.02),tube(x,y,z,[[.46,0,0],[.65,.15,.05]],.03,.02));
+    const lum=min(tube(x,y,z,[[0,1.24,.08],[0,.46,.05]],.045,.045),tube(x,y,z,[[0,.47,.05],[-.3,.3,.02],[-.42,.05,.0],[-.5,-.32,.0]],.045,.015),tube(x,y,z,[[0,.47,.05],[.32,.28,.02],[.46,.0,.0],[.5,-.32,0]],.042,.015));
+    let d=min(outer,tr);d=min(d,br);
+    const out=max(d,-lum);
+    if(need){
+      if(lum<.015)R='lum';
+      else if(tr<=d+.001)R='tr';
+      else if(br<=outer+.004)R='br';
+      else if(lung<-.06)R='in';
+      else if(s<0)R=fo>0?(fh>0?'ru':'rm'):'rl';
+      else R=fo>0?'lu':'ll';
+    }
+    return out;
+  }
+};
+
+/* KIDNEY (left): hilum faces -x, toward the midline */
+O.kidney={
+  box:[[-1.05,-1.1,-.42],[.55,1.1,.42]],n:84,cut:{n:[0,0,1],d:0},cutView:[0,0],view:[.35,0],
+  reg:{cx:['#8e3b2f','#c0463a','קליפת הכליה'],md:['#6a2222','#7b3fa0','פירמידות (לשד)'],pe:['#e8d2b0','#e0b34a','אגן הכליה'],ur:['#e3c38f','#e3c38f','שופכן'],
+    ad:['#d9a441','#d9a441','בלוטת יותרת הכליה'],ra:['#d23a2e','#d23a2e','עורק הכליה'],rv:['#3d5fc0','#3d5fc0','וריד הכליה'],cap:['#9a4436','#c0463a','קליפת הכליה']},
+  labels:[['קליפת הכליה','cap',[.3,.1,.3],0],['בלוטת יותרת הכליה','ad',[.0,.95,.1],0],['עורק הכליה','ra',[-.75,.14,.1],0],['וריד הכליה','rv',[-.75,-.02,.2],0],['שופכן','ur',[-.32,-.85,.05],0],
+    ['קליפה','cx',[.36,.4,0],1],['פירמידות (לשד)','md',[.15,-.3,0],1],['אגן הכליה','pe',[-.15,0,0],1]],
+  f(x,y,z,need){
+    let k=ell(x,y,z,[0,0,0],[.42,.76,.3]);
+    k=-smin(-k,ell(x,y,z,[-.5,0,0],[.26,.3,.4]),.1);
+    const ad=rc(x,y,z,[.06,.74,0],[-.06,.95,0],.17,.05)*1.0+max(0,abs(z)-.06)*.6;
+    const ra=tube(x,y,z,[[-.18,.1,.04],[-.5,.13,.06],[-1.0,.14,.06]],.055,.06);
+    const rv=tube(x,y,z,[[-.18,-.03,.12],[-.5,-.02,.15],[-1.0,-.02,.16]],.07,.075);
+    const ur=tube(x,y,z,[[-.2,-.1,0],[-.38,-.34,0],[-.36,-.7,0],[-.3,-1.08,0]],.06,.04);
+    const pe=min(rc(x,y,z,[-.1,0,0],[-.32,-.15,0],.16,.07),
+      tube(x,y,z,[[-.08,.02,0],[.1,.35,0]],.06,.05),tube(x,y,z,[[-.08,0,0],[.16,.02,0]],.06,.05),tube(x,y,z,[[-.08,-.02,0],[.1,-.36,0]],.06,.05),
+      tube(x,y,z,[[-.06,.04,0],[-.02,.55,0]],.05,.04),tube(x,y,z,[[-.06,-.04,0],[-.02,-.55,0]],.05,.04));
+    let d=smin(k,ad,.03);d=smin(d,ra,.03);d=smin(d,rv,.03);d=smin(d,ur,.04);
+    const pel=min(pe-.01,tube(x,y,z,[[-.2,-.1,0],[-.38,-.34,0],[-.36,-.7,0],[-.3,-1.1,0]],.025,.014));
+    const out=max(d,-pel);
+    if(need){
+      if(pel<.015)R='pe';
+      else{const m=min(k,ad,ra,rv,ur);
+        if(m===ad)R='ad';else if(m===ra)R='ra';else if(m===rv)R='rv';else if(m===ur)R='ur';
+        else if(k>-.012)R='cap';
+        else{
+          /* pyramids point from the cortex toward the pelvis */
+          let pm=1;for(const a of [-1.2,-.7,-.25,.25,.7,1.2]){const ox=.34*Math.cos(a),oy=.62*Math.sin(a);
+            pm=min(pm,rc(x,y,z,[ox,oy,0],[ox*.35-.02,oy*.45,0],.12,.04))}
+          R=pm<0?'md':(pe<.03?'pe':'cx');
+        }
+      }
+    }
+    return out;
+  }
+};
+
+/* EYE (right eye): +z forward through the cornea */
+O.eye={
+  box:[[-.95,-.95,-1.4],[.95,.95,1.0]],n:88,cut:{n:[1,0,0],d:0},cutView:[-Math.PI/2,0],view:[.5,.1],
+  reg:{sc:['#f2eee6','#f2eee6','לובן העין (סקלרה)'],co:['#d9e9f2','#9fd0e8','קרנית'],ir:['#6b4a2b','#3b7fc4','קשתית'],pu:['#0b0b0d','#0b0b0d','אישון'],
+    le:['#eadb9e','#eadb9e','עדשה'],re:['#c4563c','#c4563c','רשתית'],vi:['#c4563c','#c4563c','גוף זגוגי'],on:['#efe2c6','#efe2c6','עצב הראייה'],
+    mu:['#b5463a','#d06a45','שרירי העין'],ac:['#9cc4d8','#9cc4d8','לשכה קדמית'],cb:['#7a3b2a','#7a3b2a','גוף ריסני']},
+  labels:[['קרנית','co',[.0,.25,.95],0],['קשתית','ir',[.2,-.15,.9],0],['אישון','pu',[0,0,1],0],['לובן העין (סקלרה)','sc',[-.6,.4,.35],0],['עצב הראייה','on',[.1,-.1,-1.3],0],
+    ['שריר ישר עליון','mu',[0,.82,-.3],0],['שריר ישר צידי','mu',[.82,0,-.3],0],
+    ['עדשה','le',[0,0,.45],1],['רשתית','re',[0,.3,-.6],1],['גוף זגוגי','vi',[0,-.1,-.2],1],['לשכה קדמית','ac',[0,.2,.72],1],['גוף ריסני','cb',[0,.55,.45],1]],
+  f(x,y,z,need){
+    const sc=sqrt(x*x+y*y+z*z)-.8;
+    const co=sqrt(x*x+y*y+(z-.34)**2)-.5;
+    let d=smin(sc,co,.04);
+    const on=tube(x,y,z,[[0,-.02,-.6],[.05,-.06,-1.0],[.08,-.1,-1.4]],.14,.13);
+    const mus=min(tube(x,y,z,[[0,.81,.24],[0,.75,-.4],[.02,.28,-1.25]],.06,.04),tube(x,y,z,[[0,-.81,.24],[0,-.75,-.4],[.02,-.28,-1.25]],.06,.04),
+      tube(x,y,z,[[.81,0,.24],[.75,0,-.4],[.28,-.05,-1.25]],.06,.04),tube(x,y,z,[[-.81,0,.24],[-.75,0,-.4],[-.24,-.05,-1.25]],.06,.04));
+    const musF=mus+max(0,abs(x)<abs(y)?abs(x)-.03:abs(y)-.03)*.5;
+    d=smin(d,on,.06);d=min(d,musF);
+    /* inside: vitreous cavity, anterior chamber, iris, lens, ciliary body */
+    const vit=sqrt(x*x+y*y+z*z)-.72;
+    const ac=max(sqrt(x*x+y*y+(z-.34)**2)-.43,.52-z);
+    const iris=max(cyl(x,y,z,[0,0,.53],.42,.018),-(sqrt(x*x+y*y)-.13));
+    const lens=ell(x,y,z,[0,0,.42],[.3,.3,.13]);
+    const cbd=max(sqrt(x*x+y*y+z*z)-.74,-(sqrt(x*x+y*y)-.5),-(z-.32),z-.55);
+    let out=max(d,-min(vit,ac));
+    out=min(out,iris);out=min(out,lens);out=min(out,cbd);
+    if(need){
+      if(lens<=out+.001)R='le';
+      else if(iris<=out+.001)R='ir';
+      else if(cbd<=out+.001)R='cb';
+      else if(min(vit,ac)<.015)R=ac<vit?'ac':'re';
+      else{const m=min(sc,co,on,musF);
+        if(m===musF)R='mu';else if(m===on)R='on';
+        else if(z>.45){const r=sqrt(x*x+y*y);R=r<.13?'pu':r<.38?'ir':(r<.46&&z>.5?'co':'sc')}
+        else R='sc';
+        if(R==='sc'&&z>.55)R='co';
+      }
+    }
+    return out;
+  }
+};
+
+
+/* LIVER, anterior view: the big right lobe sits on the patient's right (-x) */
+O.liver={
+  box:[[-1.0,-.6,-.6],[.95,.55,.6]],n:72,cut:{n:[0,0,1],d:0},cutView:[0,0],view:[.2,.1],
+  reg:{rl:['#7d2f24','#c8573f','אונה ימנית'],ll:['#86352a','#d9894a','אונה שמאלית'],gb:['#5f8a3a','#5f8a3a','כיס המרה'],
+    fl:['#e7d6c2','#e7d6c2','רצועה מגלית'],pv:['#4a5fbf','#4a5fbf','וריד השער'],in:['#6a2419','#6a2419','רקמת כבד']},
+  labels:[['אונה ימנית','rl',[-.45,.1,.4],0],['אונה שמאלית','ll',[.45,.1,.3],0],['כיס המרה','gb',[-.25,-.38,.3],0],['רצועה מגלית','fl',[.05,.12,.42],0],['וריד השער','pv',[-.05,-.35,-.1],0]],
+  f(x,y,z,need){
+    /* a wedge: thick on the right, thin toward the left, flat underside */
+    const th=.42-.2*cl((x+.6)/1.4,0,1);
+    let rl=ell(x,y,z,[-.32,.05,0],[.6,.42,.45]);
+    let ll=ell(x,y,z,[.38,.12,.05],[.48,.24,th]);
+    let d=smin(rl,ll,.18);
+    /* the visceral surface slopes up toward the left */
+    d=max(d,-(y+.33-.18*x+.25*z*z));
+    d=smin(d,ell(x,y,z,[-.1,.38,-.05],[.75,.12,.38]),.12);
+    const fl=max(abs(x-.05)-.012,abs(z-.25)>.3?1:-1)+max(0,d+.012);
+    const gb=rc(x,y,z,[-.18,-.18,.15],[-.3,-.44,.32],.07,.11);
+    const pv=tube(x,y,z,[[-.1,-.6,-.15],[-.05,-.3,-.1],[-.2,-.15,-.1]],.07,.06);
+    let out=smin(d,gb,.03);out=min(out,pv);
+    if(need){
+      if(pv<=out+.001)R='pv';
+      else if(gb<d-.005)R='gb';
+      else if(abs(x-.05)<.02&&z>.1&&y>-.1)R='fl';
+      else R=x<.05?'rl':'ll';
+    }
+    return out;
+  }
+};
+
+/* STOMACH: a J-shaped sac on the patient's left (+x) */
+O.stomach={
+  box:[[-.9,-.75,-.5],[.95,1.1,.55]],n:72,cut:{n:[0,0,1],d:.02},cutView:[0,0],view:[.2,.05],
+  reg:{es:['#d8a08a','#d8a08a','ושט'],fu:['#d98b7a','#e0a24a','קרקעית הקיבה'],bo:['#d27f70','#d9634f','גוף הקיבה'],an:['#cc7a6c','#7b5fc9','חלק השוער'],
+    py:['#c06a5e','#c06a5e','שוער'],du:['#d4a06b','#d4a06b','תריסריון'],ru:['#a84e45','#a84e45','קפלי רירית']},
+  labels:[['ושט','es',[-.05,.95,.05],0],['קרקעית הקיבה','fu',[.35,.65,.3],0],['גוף הקיבה','bo',[.45,.1,.35],0],['חלק השוער','an',[.05,-.4,.3],0],['שוער','py',[-.35,-.38,.15],0],['תריסריון','du',[-.62,-.15,.1],0],['קפלי רירית','ru',[.3,.1,.02],1]],
+  f(x,y,z,need){
+    const es=tube(x,y,z,[[-.05,1.1,0],[0,.75,0],[.08,.55,0]],.075,.085);
+    const fu=ell(x,y,z,[.32,.55,0],[.33,.32,.3]);
+    const bo=tube(x,y,z,[[.32,.5,0],[.42,.1,.03],[.3,-.3,.05],[.02,-.45,.06]],.34,.24);
+    const an=tube(x,y,z,[[.02,-.45,.06],[-.28,-.38,.05]],.24,.13);
+    const du=tube(x,y,z,[[-.28,-.38,.05],[-.45,-.32,0],[-.62,-.15,-.02],[-.66,.12,-.05],[-.6,.25,-.08]],.12,.11);
+    let d=smin(fu,bo,.15);d=smin(d,an,.1);d=smin(d,es,.06);d=smin(d,du,.05);
+    /* inner lining with folds */
+    const cav=min(min(ell(x,y,z,[.32,.55,0],[.27,.26,.24]),tube(x,y,z,[[.32,.5,0],[.42,.1,.03],[.3,-.3,.05],[.02,-.45,.06]],.28,.18)),tube(x,y,z,[[.02,-.45,.06],[-.25,-.38,.05]],.18,.06))
+      +.02*sin((x+y*.6)*22);
+    const out=max(d,-cav);
+    if(need){
+      if(cav<.03)R='ru';
+      else{const m=min(es,fu,bo,an,du);
+        R=m===es?'es':m===du?'du':m===an?(x<-.2?'py':'an'):m===fu?'fu':'bo';
+        if(R==='bo'&&y>.45)R='fu';}
+    }
+    return out;
+  }
+};
+
+/* ---------------- mesher: surface nets ---------------- */
+function build(name,cut,nn){
+  const o=O[name],[lo,hi]=o.box,n=nn||o.n;
+  const ext=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]),h=ext/n;
+  const nx=Math.ceil((hi[0]-lo[0])/h)+3,ny=Math.ceil((hi[1]-lo[1])/h)+3,nz=Math.ceil((hi[2]-lo[2])/h)+3;
+  const ox=lo[0]-h,oy=lo[1]-h,oz=lo[2]-h;
+  const cn=o.cut.n,cd=o.cut.d;
+  const F=(x,y,z,need)=>{let d=o.f(x,y,z,need);if(cut){const c=x*cn[0]+y*cn[1]+z*cn[2]-cd;if(c>d)d=c}return d};
+  const G=new Float32Array(nx*ny*nz);
+  let i,j,k,q=0;
+  for(k=0;k<nz;k++)for(j=0;j<ny;j++)for(i=0;i<nx;i++)G[q++]=F(ox+i*h,oy+j*h,oz+k*h,false);
+  const id=(i,j,k)=>i+nx*(j+ny*k);
+  const vidx=new Int32Array(nx*ny*nz).fill(-1);
+  const P=[];
+  const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+  const C=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
+  const v=new Float32Array(8);
+  for(k=0;k<nz-1;k++)for(j=0;j<ny-1;j++)for(i=0;i<nx-1;i++){
+    let mask=0;for(let c=0;c<8;c++){v[c]=G[id(i+C[c][0],j+C[c][1],k+C[c][2])];if(v[c]<0)mask|=1<<c}
+    if(mask===0||mask===255)continue;
+    let sx=0,sy=0,sz=0,cnt=0;
+    for(const [a,b] of E){if((v[a]<0)!==(v[b]<0)){const t=v[a]/(v[a]-v[b]);
+      sx+=C[a][0]+(C[b][0]-C[a][0])*t;sy+=C[a][1]+(C[b][1]-C[a][1])*t;sz+=C[a][2]+(C[b][2]-C[a][2])*t;cnt++}}
+    vidx[id(i,j,k)]=P.length/3;P.push(ox+(i+sx/cnt)*h,oy+(j+sy/cnt)*h,oz+(k+sz/cnt)*h);
+  }
+  const T=[];
+  const quad=(a,b,c,d,flip)=>{if(a<0||b<0||c<0||d<0)return;if(flip)T.push(a,d,c,a,c,b);else T.push(a,b,c,a,c,d)};
+  for(k=1;k<nz-1;k++)for(j=1;j<ny-1;j++)for(i=1;i<nx-1;i++){
+    const g0=G[id(i,j,k)]<0;
+    if(i<nx-1&&g0!==(G[id(i+1,j,k)]<0))quad(vidx[id(i,j-1,k-1)],vidx[id(i,j,k-1)],vidx[id(i,j,k)],vidx[id(i,j-1,k)],!g0);
+    if(j<ny-1&&g0!==(G[id(i,j+1,k)]<0))quad(vidx[id(i-1,j,k-1)],vidx[id(i-1,j,k)],vidx[id(i,j,k)],vidx[id(i,j,k-1)],!g0);
+    if(k<nz-1&&g0!==(G[id(i,j,k+1)]<0))quad(vidx[id(i-1,j-1,k)],vidx[id(i,j-1,k)],vidx[id(i,j,k)],vidx[id(i-1,j,k)],!g0);
+  }
+  /* refine: one projection step, normals from the gradient, region colours */
+  const nv=P.length/3,pos=new Float32Array(P),nor=new Float32Array(nv*3),c1=new Float32Array(nv*3),c2=new Float32Array(nv*3);
+  const e=h*.5,keys=Object.keys(o.reg),col={};
+  const hex=s=>[parseInt(s.slice(1,3),16)/255,parseInt(s.slice(3,5),16)/255,parseInt(s.slice(5,7),16)/255];
+  for(const r of keys)col[r]=[hex(o.reg[r][0]),hex(o.reg[r][1])];
+  const grad=(x,y,z)=>{const gx=F(x+e,y,z)-F(x-e,y,z),gy=F(x,y+e,z)-F(x,y-e,z),gz=F(x,y,z+e)-F(x,y,z-e),l=Math.hypot(gx,gy,gz)||1;return [gx/l,gy/l,gz/l]};
+  for(let a=0;a<nv;a++){
+    let x=pos[a*3],y=pos[a*3+1],z=pos[a*3+2];
+    const d0=F(x,y,z),g=grad(x,y,z);
+    if(abs(d0)<h){x-=g[0]*d0;y-=g[1]*d0;z-=g[2]*d0;pos[a*3]=x;pos[a*3+1]=y;pos[a*3+2]=z}
+    const gn=grad(x,y,z);nor[a*3]=gn[0];nor[a*3+1]=gn[1];nor[a*3+2]=gn[2];
+    R='';const di=o.f(x-gn[0]*h*.3,y-gn[1]*h*.3,z-gn[2]*h*.3,true);
+    const cc=col[R]||col[keys[0]];
+    /* light shading by depth of grooves gives the natural look some relief */
+    const ao=cl(1+di*1.5,.82,1.05);
+    for(let t=0;t<3;t++){c1[a*3+t]=cc[0][t]*ao;c2[a*3+t]=cc[1][t]*ao}
+  }
+  /* labels: walk each anchor onto the surface */
+  const labels=[];
+  for(const [txt,reg,p0,onlyCut] of o.labels){
+    if(!!onlyCut!==!!cut&&onlyCut)continue;
+    let [x,y,z]=p0;
+    for(let it=0;it<12;it++){const d=F(x,y,z),g=grad(x,y,z);x-=g[0]*d;y-=g[1]*d;z-=g[2]*d}
+    if(abs(F(x,y,z))>h*2)continue;
+    labels.push({t:txt,p:[x,y,z],n:grad(x,y,z),cut:!!onlyCut});
+  }
+  return {name,cut:!!cut,pos,nor,c1,c2,idx:nv>65535?new Uint32Array(T):new Uint16Array(T),labels};
+}
+return {build,names:Object.keys(O),meta:Object.fromEntries(Object.entries(O).map(([k,v])=>[k,{view:v.view,cutView:v.cutView}]))};
+}
+
+
+</script>
+<script type="module">
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d'),video=$('#vid'),bar=$('#bar');
+const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const HAND_M='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const FACE_M='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const POSE_M='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+let W=0,H=0,dpr=1,barTop=0,topH=70;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(typeof lv!=='undefined'){lv.width=cv.width;lv.height=cv.height}measure()}
+function measure(){topH=document.querySelector('.top').getBoundingClientRect().bottom+6;barTop=bar.classList.contains('hide')?H:bar.getBoundingClientRect().top+20}
+addEventListener('resize',resize);
+
+const st={bones:true,mus:true,ves:true,org:true,labels:true,dim:.35,side:'auto',track:'auto',facing:'environment',mode:'demo'};
+let faceLm=null,lastFace=null,lastBS=null,seenFace=0,smF=null,handLm=null,poseLm=null,stream=null,lastT=-1,loading=false,fc=0;
+let cur=null,lastHand=null,lastPose=null,seenHand=0,seenPose=0,handLabel='Right';
+let smF0=null,smH=null,smB=null,sideScore=0,curKind=null,LOD=1,LOW=false,ftAvg=16,lastFrame=0;
+
+/* ---------- math ---------- */
+const V=(x,y)=>({x,y});
+const add=(a,b)=>V(a.x+b.x,a.y+b.y),sub=(a,b)=>V(a.x-b.x,a.y-b.y),mul=(a,k)=>V(a.x*k,a.y*k);
+const lerp=(a,b,t)=>V(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t),mid=(a,b)=>lerp(a,b,.5);
+const len=a=>Math.hypot(a.x,a.y),nrm=a=>{const l=len(a)||1;return V(a.x/l,a.y/l)},perp=a=>V(-a.y,a.x);
+const rot=(v,a)=>V(v.x*Math.cos(a)-v.y*Math.sin(a),v.x*Math.sin(a)+v.y*Math.cos(a));
+const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const along=(pts,t)=>{const f=Math.max(0,Math.min(1,t))*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f));return lerp(pts[i],pts[i+1],f-i)};
+function spline(pts,seg=6){
+  const o=[];
+  for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+    for(let k=0;k<seg;k++){const t=k/seg,t2=t*t,t3=t2*t,f=(a,b,c,d)=>.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);o.push(V(f(p0.x,p1.x,p2.x,p3.x),f(p0.y,p1.y,p2.y,p3.y)))}}
+  o.push(pts[pts.length-1]);return o;
+}
+const labels=[];const lab=(t,pt)=>labels.push([t,pt]);
+
+/* ---------- drawing primitives ---------- */
+const ART=['#d4302c','#4e0b09','rgba(255,205,195,.75)'],VEN=['#2f63d4','#0b1a45','rgba(190,212,255,.75)'];
+function taper(q,w0,w1,c){
+  ctx.strokeStyle=c;ctx.lineCap='round';ctx.lineJoin='round';
+  const n=q.length-1,ch=Math.min(6,n);
+  for(let k=0;k<ch;k++){const i0=Math.floor(k*n/ch),i1=Math.floor((k+1)*n/ch);ctx.lineWidth=Math.max(.6,w0+(w1-w0)*((k+.5)/ch));
+    ctx.beginPath();ctx.moveTo(q[i0].x,q[i0].y);for(let i=i0+1;i<=i1;i++)ctx.lineTo(q[i].x,q[i].y);ctx.stroke()}
+}
+function vessel(pts,w0,w1,C,o={}){
+  let q=o.raw?pts.slice():spline(pts,o.seg||6);
+  if(o.wob!==0){const a=(o.wob||.55)*w0,sd=o.seed||1;
+    q=q.map((p,i)=>{if(i===0||i===q.length-1)return p;const tg=nrm(sub(q[Math.min(i+1,q.length-1)],q[i-1]));return add(p,mul(perp(tg),a*Math.sin(i*.85+sd)*Math.sin(i*.31+sd*2)))})}
+  if(o.alpha)ctx.globalAlpha*=o.alpha;
+  taper(q,w0+2.2,w1+2,C[1]);taper(q,w0,w1,C[0]);
+  const hq=q.map((p,i)=>{const tg=nrm(sub(q[Math.min(i+1,q.length-1)],q[Math.max(i-1,0)]));return add(p,mul(perp(tg),-w0*.18))});
+  taper(hq,w0*.32,w1*.32,C[2]);
+  if(o.tw&&!LOW){const [n0,L,sd]=o.tw,n=Math.round(n0*LOD);
+    for(let k=0;k<n;k++){const r=rnd(sd*31+k),i=1+Math.floor(r*(q.length-3)),tg=nrm(sub(q[i+1],q[i-1])),sg=rnd(sd+k*7)>.5?1:-1;
+      const d=rot(tg,sg*(.55+rnd(sd+k*13)*.7)),l=L*(.5+rnd(sd+k*3)),e=add(q[i],mul(d,l));
+      const tp=[q[i],add(add(q[i],mul(d,l*.5)),mul(perp(d),l*.12*sg)),e];
+      const tq=spline(tp,4);taper(tq,w0*.55+1.2,w1*.15+1,C[1]);taper(tq,w0*.5,w1*.12,C[0]);
+      if(rnd(sd+k*5)>.45){const d2=rot(d,-sg*.7),e2=add(lerp(q[i],e,.6),mul(d2,l*.45)),t2=spline([lerp(q[i],e,.6),e2],2);taper(t2,w0*.3,.6,C[0])}}}
+  if(o.alpha)ctx.globalAlpha/=o.alpha;
+  return q;
+}
+function comit(q,off,w,seed){if(LOW||!q)return;for(const sg of [1,-1]){const pts=[];for(let i=0;i<q.length;i+=2){const tg=nrm(sub(q[Math.min(i+1,q.length-1)],q[Math.max(i-1,0)]));pts.push(add(q[i],mul(perp(tg),sg*off)))}if(pts.length>1)vessel(pts,w,w*.8,VEN,{raw:true,seed:seed+sg*3,wob:1.2,alpha:.8})}}
+function grad(a,b,c1,c2,c3){const g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,c1);g.addColorStop(.45,c2);g.addColorStop(1,c3);return g}
+function belly(a,b,w,lines=5){
+  const n=mul(nrm(perp(sub(b,a))),w),m=mid(a,b),P=new Path2D();
+  P.moveTo(a.x,a.y);P.quadraticCurveTo(m.x+n.x*2,m.y+n.y*2,b.x,b.y);P.quadraticCurveTo(m.x-n.x*2,m.y-n.y*2,a.x,a.y);
+  {const C=musCols();ctx.fillStyle=grad(add(m,n),sub(m,n),C[0],C[1],C[2]);glow(()=>ctx.fill(P))}
+  ctx.strokeStyle='rgba(70,8,4,.4)';ctx.lineWidth=1;
+  for(let i=0;i<lines;i++){const t=-.7+1.4*i/Math.max(1,lines-1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(m.x+n.x*2*t,m.y+n.y*2*t,b.x,b.y);ctx.stroke()}
+  ctx.strokeStyle='rgba(60,6,3,.75)';ctx.lineWidth=1.2;ctx.stroke(P);
+}
+function fan(ins,orgs,n=18){
+  const P=new Path2D();P.moveTo(ins.x,ins.y);orgs.forEach(o=>P.lineTo(o.x,o.y));P.closePath();
+  {const C=musCols();ctx.fillStyle=grad(ins,along(orgs,.5),C[0],C[1],C[2]);glow(()=>ctx.fill(P))}
+  ctx.save();ctx.clip(P);ctx.strokeStyle='rgba(70,8,4,.35)';ctx.lineWidth=1;
+  for(let i=0;i<=n;i++){const o=along(orgs,i/n);ctx.beginPath();ctx.moveTo(ins.x,ins.y);ctx.lineTo(o.x,o.y);ctx.stroke()}
+  ctx.restore();ctx.strokeStyle='rgba(60,6,3,.75)';ctx.lineWidth=1.2;ctx.stroke(P);
+}
+function sheet(poly,eA,eB,n=14){
+  const P=new Path2D();P.moveTo(poly[0].x,poly[0].y);poly.forEach(p=>P.lineTo(p.x,p.y));P.closePath();
+  {const C=musCols();ctx.fillStyle=grad(along(eA,.5),along(eB,.5),C[0],C[1],C[2]);glow(()=>ctx.fill(P))}
+  ctx.save();ctx.clip(P);ctx.strokeStyle='rgba(70,8,4,.33)';ctx.lineWidth=1;
+  for(let i=0;i<=n;i++){const a=along(eA,i/n),b=along(eB,i/n);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+  ctx.restore();ctx.strokeStyle='rgba(60,6,3,.7)';ctx.lineWidth=1.2;ctx.stroke(P);
+}
+function quad(pts){const P=new Path2D();P.moveTo(pts[0].x,pts[0].y);pts.forEach(p=>P.lineTo(p.x,p.y));P.closePath();return P}
+function tendon(pts,w,alpha=1){
+  const q=spline(pts,5);ctx.globalAlpha*=alpha;
+  taper(q,w+2.4,w+2.4,'rgba(60,48,28,.7)');taper(q,w,w,'#efe7d2');taper(q,Math.max(1,w*.28),Math.max(1,w*.28),'rgba(255,255,255,.8)');
+  ctx.globalAlpha/=alpha;return q;
+}
+function sheath(P,fill='rgba(240,232,214,.4)'){ctx.fillStyle=fill;ctx.fill(P);ctx.strokeStyle='rgba(120,100,70,.6)';ctx.lineWidth=1;ctx.stroke(P)}
+function bones(list,ells=[]){
+  for(const [e,col] of [[2.2,'rgba(70,52,30,.95)'],[0,'#efe6cf']]){
+    const sh=new Path2D(),hd=new Path2D();
+    for(const [a,b,wa,wb] of list){const n=perp(nrm(sub(b,a))),sa=wa*.58+e,sb=wb*.58+e;
+      sh.moveTo(a.x+n.x*sa,a.y+n.y*sa);sh.lineTo(b.x+n.x*sb,b.y+n.y*sb);sh.lineTo(b.x-n.x*sb,b.y-n.y*sb);sh.lineTo(a.x-n.x*sa,a.y-n.y*sa);sh.closePath();
+      for(const [c,r] of [[a,wa+e],[b,wb+e]]){hd.moveTo(c.x+r,c.y);hd.arc(c.x,c.y,r,0,Math.PI*2)}}
+    for(const [c,rx,ry,r] of ells){const a=rx+e,b=ry+e;hd.moveTo(c.x+Math.cos(r)*a,c.y+Math.sin(r)*a);hd.ellipse(c.x,c.y,a,b,r,0,Math.PI*2)}
+    ctx.fillStyle=col;ctx.fill(sh);ctx.fill(hd);
+  }
+  ctx.lineCap='round';
+  for(const [a,b,wa,wb] of list){const n=perp(nrm(sub(b,a))),w=Math.min(wa,wb);
+    ctx.strokeStyle='rgba(176,146,100,.38)';ctx.lineWidth=w*.5;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=Math.max(1,w*.12);ctx.beginPath();ctx.moveTo(a.x+n.x*w*.3,a.y+n.y*w*.3);ctx.lineTo(b.x+n.x*w*.3,b.y+n.y*w*.3);ctx.stroke()}
+}
+function boneStroke(pts,w,col='#efe6cf'){const q=spline(pts,5);taper(q,w+3,w+3,'rgba(70,52,30,.95)');taper(q,w,w,col);taper(q,Math.max(1,w*.2),Math.max(1,w*.2),'rgba(255,255,255,.55)')}
+function boneFill(P){ctx.fillStyle='#efe6cf';ctx.strokeStyle='rgba(70,52,30,.95)';ctx.lineWidth=2.2;ctx.stroke(P);ctx.fill(P)}
+
+/* ---------- realistic bone shapes ---------- */
+const SH_LONG=[[-.08,.3],[-.04,.8],[0,.95],[.14,.75],[.3,.55],[.7,.55],[.86,.8],[1,.95],[1.04,.8],[1.08,.3]];
+const SH_TIP=[[-.08,.3],[-.03,.85],[0,.95],[.2,.65],[.6,.45],[.85,.55],[.95,.6],[1.02,.4],[1.06,.15]];
+const sym=(w,sh)=>sh.map(([t,f])=>[t,f*w,-f*w]);
+function lbone(a,b,prof,n,k){
+  const dn=nrm(sub(b,a)),L=len(sub(b,a)),P=(t,o)=>add(add(a,mul(dn,t*L)),mul(n,o*k));
+  const left=prof.map(([t,l])=>P(t,l)),right=prof.map(([t,,m])=>P(t,m)).reverse();
+  const lp=spline([...left,...right,left[0]],4),path=new Path2D();
+  path.moveTo(lp[0].x,lp[0].y);lp.forEach(p=>path.lineTo(p.x,p.y));path.closePath();
+  const mi=prof[Math.floor(prof.length/2)],c=P(.5,(mi[1]+mi[2])/2),hw=(mi[1]-mi[2])/2*k*1.3+2;
+  ctx.fillStyle=grad(add(c,mul(n,hw)),sub(c,mul(n,hw)),'#b9a47c','#f6efdc','#cbb991');ctx.fill(path);
+  ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.3;ctx.stroke(path);
+  const sh=prof.filter(([t])=>t>.2&&t<.8);
+  if(sh.length>=2){const cl=sh.map(([t,l,m])=>P(t,(l+m)/2)),w=Math.min(...sh.map(([,l,m])=>l-m))*k;
+    ctx.lineCap='round';ctx.strokeStyle='rgba(160,128,86,.28)';ctx.lineWidth=w*.38;ctx.beginPath();ctx.moveTo(cl[0].x,cl[0].y);cl.forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();
+    const hl=sh.map(([t,l,m])=>P(t,l-(l-m)*.2));ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=Math.max(1,w*.1);ctx.beginPath();ctx.moveTo(hl[0].x,hl[0].y);hl.forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}
+}
+function oval(c,rx,ry,r){const P=new Path2D();P.ellipse(c.x,c.y,rx,ry,r,0,Math.PI*2);const g=ctx.createRadialGradient(c.x-rx*.3,c.y-ry*.3,1,c.x,c.y,Math.max(rx,ry)*1.1);g.addColorStop(0,'#f8f2e2');g.addColorStop(1,'#c7b48b');ctx.fillStyle=g;ctx.fill(P);ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.2;ctx.stroke(P)}
+function smoothFill(pts,fillStyle){const q=spline([...pts,pts[0]],4),P=new Path2D();P.moveTo(q[0].x,q[0].y);q.forEach(p=>P.lineTo(p.x,p.y));P.closePath();ctx.fillStyle=fillStyle;ctx.fill(P);ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.4;ctx.stroke(P);return P}
+const boneGrad=(c,r)=>{const g=ctx.createRadialGradient(c.x,c.y,r*.1,c.x,c.y,r);g.addColorStop(0,'#f6efdc');g.addColorStop(1,'#c9b68e');return g};
+
+/* =================== HAND =================== */
+function handFrame(p){
+  const S=len(sub(p[9],p[0])),wH=len(sub(p[5],p[17])),u=nrm(sub(p[5],p[17])),up=nrm(sub(p[9],p[0]));
+  const L=(x,y)=>add(p[0],add(mul(u,x*wH),mul(up,y*S)));
+  return {p,S,wH,u,up,L,c:lerp(p[0],p[9],.45)};
+}
+const FING=[[5,6,7,8,1],[9,10,11,12,1.05],[13,14,15,16,.95],[17,18,19,20,.82]];
+const CARP=[[.27,.1,.075,.06],[.08,.06,.065,.06],[-.12,.08,.06,.055],[-.25,.13,.045,.045],[.33,.22,.06,.055],[.16,.24,.052,.05],[0,.22,.07,.06],[-.17,.22,.065,.06]];
+function handBones(g){
+  const {p,S,L,up,u}=g,r=Math.atan2(up.y,up.x)+Math.PI/2;
+  const nOf=(a,b)=>{let n=perp(nrm(sub(b,a)));if(n.x*u.x+n.y*u.y<0)n=mul(n,-1);return n};
+  const gap=(a,b,ga=.018,gb=.018)=>{const d=nrm(sub(b,a));return [add(a,mul(d,ga*S)),sub(b,mul(d,gb*S))]};
+  lbone(L(.27,.02),L(.22,-2.9),[[-.03,.06,-.06],[0,.15,-.12],[.06,.14,-.1],[.16,.08,-.06],[.4,.06,-.05],[1,.055,-.05]],nOf(L(.27,0),L(.22,-2.9)),S);
+  lbone(L(-.33,0),L(-.27,-2.9),[[-.05,.03,-.03],[0,.07,-.07],[.08,.05,-.05],[.3,.045,-.045],[1,.055,-.055]],nOf(L(-.33,0),L(-.27,-2.9)),S);
+  CARP.forEach(([x,y,ry,rx],i)=>oval(L(x,y),ry*S*1.05,rx*S*1.05,r+(i%2?.3:-.2)));
+  FING.forEach(([m,pi,di,t,k])=>{
+    let [a,b]=gap(lerp(p[0],p[m],.3),p[m],0,.035);lbone(a,b,sym(.075*k,SH_LONG),nOf(a,b),S);
+    [a,b]=gap(p[m],p[pi]);lbone(a,b,sym(.065*k,SH_LONG),nOf(a,b),S);
+    [a,b]=gap(p[pi],p[di]);lbone(a,b,sym(.052*k,SH_LONG),nOf(a,b),S);
+    [a,b]=gap(p[di],lerp(p[di],p[t],.9),.03,0);lbone(a,b,sym(.045*k,SH_TIP),nOf(a,b),S);
+  });
+  let [a,b]=gap(p[1],p[2],.02,.035);lbone(a,b,sym(.08,SH_LONG),nOf(a,b),S);
+  [a,b]=gap(p[2],p[3]);lbone(a,b,sym(.068,SH_LONG),nOf(a,b),S);
+  [a,b]=gap(p[3],lerp(p[3],p[4],.9),.03,0);lbone(a,b,sym(.056,SH_TIP),nOf(a,b),S);
+  oval(add(p[2],mul(u,-.02*g.wH)),.025*S,.02*S,r);oval(add(p[2],mul(u,.05*g.wH)),.022*S,.018*S,r);
+  lab('רדיוס',L(.28,-1.6));lab('אולנה',L(-.3,-1.3));lab('עצמות שורש כף היד',L(-.05,.14));lab('עצמות מסרק',lerp(p[0],p[13],.62));lab('פלנגות',p[10]);lab('עצמות ססמואידיות',p[2]);
+}
+function handMuscles(g,palm){
+  const {p,S,wH,u,L}=g,w=.026*S;
+  belly(L(.22,-.4),L(.2,-3),.2*S);belly(L(-.24,-.4),L(-.21,-3),.19*S);
+  if(palm){
+    belly(L(.18,.15),lerp(p[2],p[3],.15),.16*S,7);belly(lerp(p[0],p[9],.5),lerp(p[2],p[3],.05),.08*S);
+    belly(L(-.32,.13),lerp(p[17],p[18],.12),.12*S,6);
+    for(const m of [5,9,13,17])belly(lerp(p[0],p[m],.45),add(p[m],mul(u,.05*wH)),.03*S,3);
+    const shth=(pts,w)=>{const q=spline(pts,5);taper(q,w,w,'rgba(150,200,230,.22)');taper(q,w*.7,w*.7,'rgba(210,235,250,.16)')};
+    shth([L(-.05,-.45),L(-.04,.1),lerp(p[0],p[17],.6),p[17],p[18],p[19],lerp(p[19],p[20],.6)],.13*S);
+    shth([L(.13,-.45),L(.2,-.1),L(.25,.1),p[1],p[2],p[3],lerp(p[3],p[4],.6)],.07*S);
+    shth([L(-.02,-.45),L(-.01,.1),L(-.02,.32)],.3*S);
+    for(const [m,pi,di,t] of FING.slice(0,3))shth([lerp(p[0],p[m],.82),p[m],p[pi],p[di],lerp(p[di],p[t],.55)],.085*S);
+    lab('מעטפות סינוביאליות',L(-.03,-.25));
+    // flexor retinaculum + wrist tendons
+    tendon([L(.18,-1.4),L(.22,-.4),L(.26,.14)],w*.9);tendon([L(-.24,-1.4),L(-.25,-.4),L(-.25,.12)],w*.9);
+    // FDS + FDP with fibrous sheaths and pulleys
+    const xs=[.13,.04,-.06,-.15];
+    FING.forEach(([m,pi,di,t],i)=>{
+      const n=mul(perp(nrm(sub(p[pi],p[m]))),.012*S);
+      tendon([L(xs[i]*.6,-1.4),L(xs[i]*.9,-.45),L(xs[i],.1),lerp(p[0],p[m],.55),p[m],p[pi],p[di],lerp(p[di],p[t],.8)],w*.85);
+      tendon([L(xs[i]*.7+.02,-1.3),L(xs[i]+.02,.1),add(lerp(p[0],p[m],.55),n),add(p[m],n),add(lerp(p[pi],p[di],.25),n)],w*.7,.9);
+      const pul=[[p[m],1],[lerp(p[m],p[pi],.45),1.3],[p[pi],.8],[lerp(p[pi],p[di],.5),1.1],[p[di],.7]];
+      pul.forEach(([c,k],j)=>{const d=nrm(sub(p[pi>0&&j<2?pi:di],p[j<2?m:pi])),nn=perp(d),hw=.05*S,hh=.017*S*k;
+        sheath(quad([add(add(c,mul(nn,hw)),mul(d,hh)),add(sub(c,mul(nn,hw)),mul(d,hh)),sub(sub(c,mul(nn,hw)),mul(d,hh)),sub(add(c,mul(nn,hw)),mul(d,hh))]),'rgba(232,222,198,.92)')});
+      [[lerp(p[m],p[pi],.75),p[m],p[pi]],[lerp(p[pi],p[di],.25),p[pi],p[di]],[lerp(p[pi],p[di],.78),p[pi],p[di]]].forEach(([c,a0,b0])=>{const d=nrm(sub(b0,a0)),nn=perp(d),hw=.045*S,hh=.03*S,q1=add(add(c,mul(nn,hw)),mul(d,-hh)),q2=sub(add(c,mul(d,hh)),mul(nn,hw)),q3=add(add(c,mul(nn,hw)),mul(d,hh)),q4=sub(sub(c,mul(d,hh)),mul(nn,hw));ctx.strokeStyle='rgba(232,222,198,.95)';ctx.lineWidth=Math.max(1,.008*S);ctx.beginPath();ctx.moveTo(q1.x,q1.y);ctx.lineTo(q2.x,q2.y);ctx.moveTo(q3.x,q3.y);ctx.lineTo(q4.x,q4.y);ctx.stroke()});
+    });
+    tendon([L(.12,-1.4),L(.2,-.35),L(.25,.1),p[1],p[2],p[3],lerp(p[3],p[4],.85)],w*.9);
+    // palmar aponeurosis
+    const apex=L(0,.12),ends=[5,9,13,17].map(m=>lerp(p[0],p[m],.9));
+    const ap=new Path2D();ap.moveTo(apex.x,apex.y);ap.lineTo(add(ends[0],mul(u,.06*wH)).x,add(ends[0],mul(u,.06*wH)).y);ends.forEach(e=>ap.lineTo(e.x,e.y));ap.lineTo(sub(ends[3],mul(u,.05*wH)).x,sub(ends[3],mul(u,.05*wH)).y);ap.closePath();
+    sheath(ap,'rgba(238,230,212,.33)');
+    ctx.strokeStyle='rgba(250,245,232,.55)';ctx.lineWidth=1.4;ends.forEach(e=>{ctx.beginPath();ctx.moveTo(apex.x,apex.y);ctx.lineTo(e.x,e.y);ctx.stroke()});
+    for(const t of [.55,.75]){ctx.beginPath();const a=lerp(apex,ends[0],t),b=lerp(apex,ends[3],t);ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(lerp(apex,ends[1],t+.05).x,lerp(apex,ends[1],t+.05).y,b.x,b.y);ctx.stroke()}
+    tendon([L(0,-1.5),L(.01,-.4),apex],w*.7);
+    ctx.strokeStyle='rgba(236,226,206,.5)';ctx.lineWidth=.09*S;ctx.lineCap='round';ctx.beginPath();const r1=L(-.32,.1),r2=L(.36,.12);ctx.moveTo(r1.x,r1.y);ctx.lineTo(r2.x,r2.y);ctx.stroke();
+    lab('שרירי התנר',L(.38,.34));lab('היפותנר',L(-.42,.3));lab('אפונאורוזיס כף היד',lerp(apex,ends[2],.5));
+    lab('גלגלות הגיד A1–A5',lerp(p[9],p[10],.45));lab('גיד פלמריס לונגוס',L(.02,-.7));lab('גיד FCR',L(.22,-1.0));
+  }else{
+    for(const [a,b] of [[5,9],[9,13],[13,17]]){const m=mid(p[a],p[b]);belly(lerp(p[0],m,.32),m,.28*len(sub(p[a],p[b])))}
+    belly(lerp(p[1],lerp(p[0],p[5],.3),.45),lerp(p[5],p[2],.15),.12*S,7);
+    const shth=(pts,w)=>{const q=spline(pts,5);taper(q,w,w,'rgba(150,200,230,.22)');taper(q,w*.7,w*.7,'rgba(210,235,250,.16)')};
+    for(const x of [.42,.25,.1,-.03,-.2,-.33])shth([L(x,-.4),L(x*.95,0),L(x*.9,.28)],(x===-.03?.16:.065)*S);
+    tendon([L(.22,-1.4),L(.27,-.3),L(.24,.05),lerp(p[0],p[5],.3)],w*.85);tendon([L(.15,-1.4),L(.18,-.3),L(.13,.05),lerp(p[0],p[9],.3)],w*.85);
+    tendon([L(-.3,-1.4),L(-.34,-.3),L(-.34,.05),lerp(p[0],p[17],.28)],w*.85);
+    lab('מעטפות סינוביאליות',L(-.2,-.3));lab('גידי ECRL/ECRB',L(.24,-.8));lab('גיד ECU',L(-.33,-.8));
+    // extensor retinaculum with compartments
+    ctx.strokeStyle='rgba(236,226,206,.55)';ctx.lineCap='round';ctx.lineWidth=.1*S;const r1=L(-.48,0),r2=L(.48,0);ctx.beginPath();ctx.moveTo(r1.x,r1.y);ctx.lineTo(r2.x,r2.y);ctx.stroke();
+    ctx.strokeStyle='rgba(120,100,70,.6)';ctx.lineWidth=1;for(const x of [-.3,-.12,.06,.22,.36]){const a=L(x,-.05),b=L(x,.05);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+    const xs=[.12,.03,-.07,-.17],T=[];
+    FING.forEach(([m,pi,di,t],i)=>{
+      const d=nrm(sub(p[pi],p[m])),n=perp(d);
+      // extensor hood
+      const hp=[lerp(p[0],p[m],.82),add(p[m],mul(n,.066*S)),add(lerp(p[m],p[pi],.55),mul(n,.05*S)),sub(lerp(p[m],p[pi],.55),mul(n,.05*S)),sub(p[m],mul(n,.066*S))];
+      sheath(quad(hp),'rgba(238,230,210,.42)');
+      T.push(tendon([L(xs[i]*.6,-1.4),L(xs[i]*.9,-.45),L(xs[i],.02),lerp(p[0],p[m],.5),p[m],lerp(p[m],p[pi],.6),p[pi]],w));
+      for(const s of [1,-1])tendon([add(lerp(p[m],p[pi],.45),mul(n,s*.04*S)),add(p[pi],mul(n,s*.035*S)),add(lerp(p[pi],p[di],.6),mul(n,s*.015*S)),lerp(p[di],p[t],.4)],w*.45);
+    });
+    tendon([L(-.02,-1.3),L(.05,-.4),L(.09,.02),add(lerp(p[0],p[5],.5),mul(u,-.04*wH)),p[5]],w*.7,.9);
+    tendon([L(-.24,-1.3),L(-.26,-.4),L(-.22,.02),add(lerp(p[0],p[17],.5),mul(u,-.04*wH)),p[17]],w*.7,.9);
+    // juncturae tendinum
+    const jt=(a,ta,b,tb)=>tendon([along(T[a],ta),along(T[b],tb)],w*.55,.9);
+    jt(2,.62,1,.68);jt(2,.62,3,.7);jt(1,.6,0,.66);
+    // thumb: EPL, EPB, APL -> anatomical snuffbox
+    tendon([L(.05,-1.3),L(.1,-.4),L(.2,.05),lerp(p[1],p[2],.4),p[2],p[3],lerp(p[3],p[4],.8)],w);
+    tendon([L(.3,-1.0),L(.43,-.12),add(p[1],mul(u,.05*wH)),lerp(p[2],p[3],.15)],w*.8);
+    tendon([L(.34,-1.0),L(.48,-.12),add(p[1],mul(u,.08*wH))],w*.8);
+    lab('שרירים בין-עצמיים',lerp(p[1],p[5],.55));lab('גידי היישור',lerp(p[9],p[10],.2));
+    lab('חיבורים בין-גידיים',along(T[2],.62));lab('כיפת היישור',lerp(p[13],p[14],.5));
+    lab('קופסת הטבק האנטומית',lerp(L(.3,.02),p[1],.5));lab('רצועת היישור',L(-.45,-.02));
+  }
+  lab(palm?'שרירי הכיפוף באמה':'שרירי היישור באמה',L(-.2,-2.2));
+}
+function handVessels(g,palm){
+  const {p,S,u,wH,L}=g,mc=[5,9,13,17];
+  if(!palm){
+    const big=.05*S,sm=.026*S;
+    // arteries (deeper)
+    vessel([L(.38,-1.6),L(.44,-.25),lerp(L(.36,.02),p[1],.45),lerp(p[1],p[5],.4)],.03*S,.02*S,ART,{alpha:.75,seed:3});
+    vessel([L(-.3,.05),L(0,.08),L(.3,.06)],.014*S,.012*S,ART,{alpha:.6,seed:4});
+    for(let i=0;i<3;i++)vessel([lerp(L(-.3,.05),L(.3,.06),.25+i*.25),lerp(p[0],mid(p[mc[i]],p[mc[i+1]]),.9)],.012*S,.008*S,ART,{alpha:.6,seed:5+i});
+    // veins
+    const webs=[0,1,2].map(i=>lerp(mid(p[mc[i]],p[mc[i+1]]),mid(p[mc[i]+1],p[mc[i+1]+1]),.12));
+    const nodes=[0,1,2].map(i=>add(lerp(p[0],mid(p[mc[i]],p[mc[i+1]]),.5),mul(u,(rnd(i)-.5)*.06*wH)));
+    const arch=[lerp(p[1],p[2],.45),nodes[0],nodes[1],nodes[2],L(-.56,.22)];
+    vessel(arch,big,big*.9,VEN,{seed:1,tw:[4,.18*S,11]});
+    vessel([arch[0],L(.46,.05),L(.42,-.8),L(.36,-1.8),L(.32,-3)],big*1.05,big*1.2,VEN,{seed:2,tw:[5,.25*S,21]});
+    vessel([arch[4],L(-.5,0),L(-.42,-.9),L(-.36,-3)],big,big*1.2,VEN,{seed:3,tw:[5,.25*S,31]});
+    vessel([nodes[0],L(.18,-.45),L(.38,-1.1)],sm,sm*1.1,VEN,{seed:4});
+    vessel([nodes[2],L(-.18,-.4),L(-.4,-1.0)],sm,sm*1.1,VEN,{seed:5});
+    vessel([L(-.42,-.7),L(-.05,-1.25),L(.37,-1.75)],sm,sm,VEN,{seed:6,tw:[3,.15*S,41]});
+    webs.forEach((wb,i)=>vessel([wb,lerp(wb,nodes[i],.5),nodes[i]],sm*.9,sm,VEN,{seed:7+i}));
+    FING.forEach(([m,pi,di,t],i)=>{const n=mul(perp(nrm(sub(p[pi],p[m]))),.04*S),to=[i>0?webs[i-1]:arch[1],i<3?webs[i]:arch[3]];
+      [1,-1].forEach((s,j)=>vessel([add(lerp(p[di],p[pi],.2),mul(n,s*.7)),add(p[pi],mul(n,s)),add(lerp(p[pi],p[m],.6),mul(n,s)),to[s>0?0:1]||arch[1]],sm*.45,sm*.75,VEN,{seed:11+i*2+j}));
+      vessel([add(p[pi],mul(n,.9)),lerp(p[m],p[pi],.65),add(p[pi],mul(n,-.9))],sm*.35,sm*.35,VEN,{seed:30+i,wob:0});});
+    vessel([lerp(p[3],p[4],.3),p[3],lerp(p[2],p[3],.3),arch[0]],sm*.5,sm*.8,VEN,{seed:40});
+    webs.forEach((wb,i)=>vessel([wb,lerp(wb,lerp(p[mc[i]],p[mc[i+1]],.5),1.1)],sm*.5,sm*.4,VEN,{seed:60+i,wob:0}));
+    FING.forEach(([m,pi,di],i)=>{const n=mul(perp(nrm(sub(p[pi],p[m]))),.04*S);vessel([add(p[di],mul(n,.7)),lerp(p[pi],p[di],.5),add(p[di],mul(n,-.7))],sm*.3,sm*.3,VEN,{seed:70+i,wob:0})});
+    vessel([nodes[1],L(.02,-.5),L(.05,-1.3),L(0,-2.4)],sm*.9,sm,VEN,{seed:80,tw:[4,.15*S,81]});
+    lab('ורידים בין-ראשיים',webs[1]);
+    lab('רשת ורידים גבית',nodes[1]);lab('וריד צפלי',L(.42,-1.2));lab('וריד בזילי',L(-.4,-1.6));lab('עורק רדיאלי (קופסת הטבק)',L(.42,-.3));
+  }else{
+    const big=.045*S,sm=.022*S;
+    // deep arch (from radial)
+    const deep=[L(.3,.12),lerp(p[0],p[5],.32),lerp(p[0],p[9],.33),lerp(p[0],p[13],.33),L(-.3,.2)];
+    vessel(deep,sm,sm*.8,ART,{alpha:.55,seed:2});
+    const rq=vessel([L(.31,-3),L(.33,-1.2),L(.35,-.1),L(.3,.12)],big,big*.9,ART,{seed:3,tw:[3,.2*S,7]});
+    const uq=vessel([L(-.3,-3),L(-.28,-1),L(-.28,.1),L(-.32,.28)],big,big*.9,ART,{seed:4,tw:[3,.2*S,9]});
+    comit(rq,.035*S,.01*S,95);comit(uq,.035*S,.01*S,97);
+    const sup=[L(-.32,.28),lerp(p[0],p[17],.55),lerp(p[0],p[13],.57),lerp(p[0],p[9],.58),lerp(p[0],p[5],.52),L(.3,.32)];
+    vessel(sup,big*.8,big*.6,ART,{seed:5});
+    vessel([L(.3,.12),lerp(p[1],p[2],.6),p[2],lerp(p[2],p[3],.8)],sm,sm*.6,ART,{seed:6});
+    vessel([lerp(p[1],p[2],.6),lerp(p[2],p[5],.5),add(lerp(p[5],p[6],.5),mul(u,.04*wH)),add(lerp(p[6],p[7],.6),mul(u,.03*wH))],sm*.7,sm*.45,ART,{seed:7});
+    const webs=[0,1,2].map(i=>lerp(mid(p[mc[i]],p[mc[i+1]]),mid(p[mc[i]+1],p[mc[i+1]+1]),.08));
+    webs.forEach((wb,i)=>{const s=lerp(sup[3-i<1?1:4-i],sup[Math.max(1,3-i)],.5);vessel([along(sup,.82-i*.22),wb],sm,sm*.8,ART,{seed:9+i});
+      [mc[i],mc[i+1]].forEach((m,j)=>{const pi=m+1,di=m+2,t=m+3,n=mul(perp(nrm(sub(p[pi],p[m]))),.045*S),sg=j?1:-1;
+        vessel([wb,add(p[pi],mul(n,sg)),add(p[di],mul(n,sg*.8)),add(lerp(p[di],p[t],.7),mul(n,sg*.3))],sm*.75,sm*.35,ART,{seed:20+i*2+j,tw:[2,.06*S,50+i*4+j]})})});
+    {const m=17,n=mul(perp(nrm(sub(p[18],p[17]))),.045*S);vessel([lerp(p[0],p[17],.55),add(p[18],mul(n,-1)),add(p[19],mul(n,-.8)),lerp(p[19],p[20],.7)],sm*.75,sm*.35,ART,{seed:28})}
+    vessel([L(.02,-3),L(.05,-1.2),L(0,-.15),L(.02,.08)],.035*S,.03*S,VEN,{seed:31,tw:[4,.2*S,61]});
+    vessel([L(.35,-3),L(.4,-1.3),L(.42,-.2)],.03*S,.026*S,VEN,{seed:32,alpha:.8});
+    vessel([L(-.36,-3),L(-.4,-1.3),L(-.42,-.2)],.03*S,.026*S,VEN,{seed:33,alpha:.8});
+    vessel([L(-.3,.35),lerp(p[0],p[13],.4),lerp(p[0],p[9],.42),lerp(p[0],p[5],.4),L(.35,.4)],sm*.4,sm*.35,VEN,{seed:90,alpha:.6,tw:[6,.12*S,91]});
+    lab('ורידים מלווים',L(.4,-2.2));
+    lab('קשת עורקית שטחית',sup[3]);lab('קשת עורקית עמוקה',deep[2]);lab('עורק רדיאלי',L(.33,-1.4));lab('עורק אולנרי',L(-.29,-1.9));lab('עורקים דיגיטליים',p[14]);lab('וריד אמה מרכזי',L(.04,-2.4));
+  }
+}
+
+/* ---------- tongue ---------- */
+function drawTongue(mL,mR,up,lo,chin,earL,earR){
+  const mc=mid(up,lo),FS=len(sub(mL,mR))||1,D=nrm(sub(chin,mc)),X=nrm(sub(mL,mR)),gap=len(sub(up,lo));
+  const c=add(mc,mul(D,gap*.35+FS*.06)),w=FS*.48,h=FS*.26;
+  const at=(x,y)=>add(c,add(mul(X,x*w),mul(D,y*h)));
+  const hy=add(chin,mul(D,FS*.55));
+  // hyoid bone
+  {const q=spline([add(hy,mul(X,-FS*.42)),add(add(hy,mul(D,FS*.06)),mul(X,-FS*.15)),add(add(hy,mul(D,FS*.08)),mul(X,FS*.15)),add(hy,mul(X,FS*.42))],4);
+   ctx.lineCap='round';for(const [lw,col] of [[FS*.07+2.5,'rgba(70,52,30,.9)'],[FS*.07,'#efe6cf']]){ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}}
+  const sv=ACT;ACT=0;
+  // extrinsic muscles: genioglossus (chin), hyoglossus (hyoid), styloglossus (near the ear)
+  fan(lerp(chin,mc,.2),[at(-.55,.75),at(-.2,.95),at(.2,.95),at(.55,.75)],10);
+  for(const sg of [1,-1]){belly(add(hy,mul(X,sg*FS*.32)),at(sg*.78,.45),FS*.05,3);
+    const ear=sg>0?earL:earR;belly(lerp(ear,chin,.28),at(sg*.92,.05),FS*.035,3)}
+  // tongue body with intrinsic fibres
+  const P=new Path2D(),pts=[at(-1,.15),at(-.92,-.45),at(-.55,-.85),at(0,-.95),at(.55,-.85),at(.92,-.45),at(1,.15),at(.6,.85),at(0,1),at(-.6,.85)];
+  const q=spline([...pts,pts[0]],5);P.moveTo(q[0].x,q[0].y);q.forEach(p=>P.lineTo(p.x,p.y));P.closePath();
+  const g=ctx.createRadialGradient(at(0,-.3).x,at(0,-.3).y,w*.1,c.x,c.y,w*1.1);g.addColorStop(0,'#f08a8f');g.addColorStop(.6,'#d4555e');g.addColorStop(1,'#8e2a33');
+  ctx.fillStyle=g;ctx.fill(P);ctx.save();ctx.clip(P);ctx.strokeStyle='rgba(110,20,30,.35)';ctx.lineWidth=1;
+  for(let k=-3;k<=3;k++){const a=at(-1,k*.25),b2=at(1,k*.25);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(at(0,k*.25-.15).x,at(0,k*.25-.15).y,b2.x,b2.y);ctx.stroke()}
+  for(let k=-4;k<=4;k++){const a=at(k*.22,-1),b2=at(k*.18,1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b2.x,b2.y);ctx.stroke()}
+  ctx.restore();ctx.strokeStyle='rgba(90,15,25,.8)';ctx.lineWidth=1.3;ctx.stroke(P);
+  ctx.strokeStyle='rgba(120,30,40,.6)';ctx.lineWidth=1.5;ctx.beginPath();const s0=at(0,-.9),s1=at(0,.4);ctx.moveTo(s0.x,s0.y);ctx.lineTo(s1.x,s1.y);ctx.stroke();
+  ACT=sv;lab('לשון',at(.5,-.4));lab('גניוגלוסוס',lerp(chin,mc,.3));lab('עצם הלשון',add(hy,mul(X,FS*.35)));
+}
+/* ---------- skull ---------- */
+const SKZ=x=>.2+.7*Math.min(1,Math.abs(x)/1.05)**1.6;
+function zig(pts,amp){const q=spline(pts,8);ctx.beginPath();q.forEach((p,i)=>{if(!i){ctx.moveTo(p.x,p.y);return}const tg=nrm(sub(q[Math.min(i+1,q.length-1)],q[i-1])),n=perp(tg),o=add(p,mul(n,(i%2?1:-1)*amp));ctx.lineTo(o.x,o.y)});ctx.stroke()}
+const RG=(x,y,r0,r1,st)=>{const g=ctx.createRadialGradient(x,y,r0,x,y,r1);st.forEach(([o,c])=>g.addColorStop(o,c));return g};
+const ELL=(x,y,rx,ry,r,fill)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()};
+function pathOf(pts){const q=spline([...pts,pts[0]],5),Q=new Path2D();Q.moveTo(q[0].x,q[0].y);q.forEach(p=>Q.lineTo(p.x,p.y));Q.closePath();return Q}
+function tooth(xs,y0,y1,w,ty,up,px){const hw=w/2*.92,Q=new Path2D(),x=xs;
+  if(up){Q.moveTo(x-hw*.8,y0);Q.lineTo(x+hw*.8,y0);Q.quadraticCurveTo(x+hw*1.05,(y0+y1)/2,x+hw,y1-.03);if(ty==='c'){Q.lineTo(x,y1+.025);Q.lineTo(x-hw,y1-.03)}else{Q.quadraticCurveTo(x+hw,y1,x+hw*.7,y1);Q.lineTo(x-hw*.7,y1);Q.quadraticCurveTo(x-hw,y1,x-hw,y1-.03)}Q.quadraticCurveTo(x-hw*1.05,(y0+y1)/2,x-hw*.8,y0)}
+  else{Q.moveTo(x-hw*.8,y1);Q.lineTo(x+hw*.8,y1);Q.quadraticCurveTo(x+hw*1.05,(y0+y1)/2,x+hw,y0+.03);if(ty==='c'){Q.lineTo(x,y0-.02);Q.lineTo(x-hw,y0+.03)}else{Q.quadraticCurveTo(x+hw,y0,x+hw*.7,y0);Q.lineTo(x-hw*.7,y0);Q.quadraticCurveTo(x-hw,y0,x-hw,y0+.03)}Q.quadraticCurveTo(x-hw*1.05,(y0+y1)/2,x-hw*.8,y1)}
+  Q.closePath();const g=ctx.createLinearGradient(0,up?y0:y1,0,up?y1:y0);g.addColorStop(0,'#d9cba8');g.addColorStop(.35,'#f4ecd8');g.addColorStop(1,'#fffdf6');ctx.fillStyle=g;ctx.fill(Q);
+  ctx.strokeStyle='rgba(90,68,42,.85)';ctx.lineWidth=px;ctx.stroke(Q);ctx.strokeStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.moveTo(x-hw*.3,y0+(y1-y0)*.25);ctx.lineTo(x-hw*.3,y0+(y1-y0)*.75);ctx.stroke()}
+const UPT=[[.085,.16,.21,'i'],[.245,.13,.18,'i'],[.375,.12,.21,'c'],[.49,.1,.15,'p'],[.58,.085,.14,'p'],[.66,.075,.12,'m'],[.725,.06,.1,'m']];
+const LOT=[[.06,.11,.17,'i'],[.17,.11,.17,'i'],[.29,.11,.19,'c'],[.4,.1,.15,'p'],[.5,.09,.14,'p'],[.6,.085,.12,'m'],[.68,.07,.1,'m']];
+function skullFront(G){
+  const {O,X,D,e,c,t,ym,d}=G,px=1/e;
+  ctx.save();ctx.transform(X.x*e*c,X.y*e*c,D.x*e,D.y*e,O.x,O.y);
+  const q=(x,y,z)=>V(x-z*t,y),J=y=>y+d*Math.max(0,Math.min(1,(y-.45)/(ym+.13))),dl=d*Math.max(0,Math.min(1,(ym+.05-.45)/(ym+.13)));
+  const mir=a=>[...a,...a.slice(1,-1).reverse().map(([x,y])=>[-x,y])];
+  const yo=x=>ym-.07*(x/.62)**2,tz=x=>.05+.45*(x/.62)**2;
+  const boneG=()=>RG(-.25,-.95,.1,2.2,[[0,'#fbf6ea'],[.42,'#ebdec0'],[.78,'#cdb98f'],[1,'#a68d63']]);
+  // oral cavity
+  if(d>.02){const Q=new Path2D();const xs=[];for(let x=-.6;x<=.601;x+=.06)xs.push(x);xs.forEach((x,i)=>{const p=q(x*.82,yo(Math.abs(x*.82))-.02,tz(x*.82));i?Q.lineTo(p.x,p.y):Q.moveTo(p.x,p.y)});xs.reverse().forEach(x=>{const p=q(x*.82,yo(Math.abs(x*.82))+dl+.02,tz(x*.82));Q.lineTo(p.x,p.y)});Q.closePath();
+    ctx.fillStyle=RG(0,ym+dl/2,.02,.7,[[0,'#3a0d0a'],[.6,'#1c0806'],[1,'#0a0403']]);ctx.fill(Q)}
+  // mandible
+  const MD=mir([[0,ym+.02],[.35,ym],[.62,ym-.08],[.78,.62],[.9,.58],[.9,.85],[.86,ym-.1],[.82,ym+.12],[.72,ym+.3],[.5,ym+.47],[.24,ym+.56],[0,ym+.58]]).map(([x,y])=>q(x,J(y),SKZ(x)));
+  const M=pathOf(MD);ctx.fillStyle=boneG();ctx.fill(M);
+  ctx.save();ctx.clip(M);const sd=ctx.createLinearGradient(-1.15,0,1.15,0);sd.addColorStop(0,'rgba(70,50,28,.45)');sd.addColorStop(.3,'rgba(70,50,28,0)');sd.addColorStop(.7,'rgba(70,50,28,0)');sd.addColorStop(1,'rgba(70,50,28,.45)');ctx.fillStyle=sd;ctx.fillRect(-1.5,0,3,ym+d+1);ctx.restore();
+  ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.4*px;ctx.stroke(M);
+  {const a=q(0,J(ym+.28),.05),b1=q(.21,J(ym+.5),.15),b2=q(-.21,J(ym+.5),.15);ctx.fillStyle='rgba(255,255,255,.28)';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b1.x,b1.y);ctx.lineTo(b2.x,b2.y);ctx.closePath();ctx.fill()}
+  for(const s of [1,-1]){const f=q(s*.4,J(ym+.33),.3);ELL(f.x,f.y,.03,.022,0,'rgba(30,20,12,.8)');
+    const r1=q(s*.88,J(ym+.05),.75),r2=q(s*.8,J(ym-.4),.7),r3=q(s*.82,.58,.7);ctx.strokeStyle='rgba(70,50,28,.6)';ctx.lineWidth=1.4*px;ctx.beginPath();ctx.moveTo(r1.x,r1.y);ctx.quadraticCurveTo(r2.x,r2.y,r3.x,r3.y);ctx.stroke()}
+  ctx.save();ctx.translate(0,dl);for(let k=LOT.length-1;k>=0;k--)for(const s of [1,-1]){const [x0,w,h,ty]=LOT[k],x=s*x0*.82,p=q(x,0,tz(x));tooth(p.x,yo(Math.abs(x))+.012,yo(Math.abs(x))+h,w*.84,ty,false,px)}ctx.restore();
+  // cranium + maxilla
+  const CR=mir([[0,-1.62],[.5,-1.56],[.86,-1.36],[1.06,-1.02],[1.12,-.62],[1.07,-.3],[1.02,-.12],[1.1,.05],[1.08,.24],[.98,.36],[.9,.55],[.82,.72],[.66,ym-.14],[.35,ym-.07],[0,ym-.06]]).map(([x,y])=>q(x,y,SKZ(x)));
+  const S=pathOf(CR);ctx.fillStyle=boneG();ctx.fill(S);
+  ctx.save();ctx.clip(S);ctx.fillStyle=sd;ctx.fillRect(-1.6,-1.8,3.2,ym+2);
+  for(const s of [1,-1]){let p=q(s*1.0,-.42,.8);ELL(p.x,p.y,.42,.55,0,RG(p.x,p.y,.02,.5,[[0,'rgba(80,58,34,.5)'],[1,'rgba(80,58,34,0)']]));
+    p=q(s*.84,.78,.6);ELL(p.x,p.y,.3,.42,0,RG(p.x,p.y,.02,.4,[[0,'rgba(55,38,20,.6)'],[1,'rgba(55,38,20,0)']]));
+    p=q(s*.8,.2,.4);ELL(p.x,p.y,.25,.18,0,RG(p.x,p.y,.01,.26,[[0,'rgba(255,255,255,.4)'],[1,'rgba(255,255,255,0)']]))}
+  {const p=q(0,-.95,.35);ELL(p.x,p.y,.75,.55,0,RG(p.x,p.y,.02,.75,[[0,'rgba(255,255,255,.3)'],[1,'rgba(255,255,255,0)']]))}
+  ctx.restore();ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.4*px;ctx.stroke(S);
+  ctx.strokeStyle='rgba(95,72,45,.55)';ctx.lineWidth=px;zig([[-1,-.86],[-.6,-1.25],[0,-1.4],[.6,-1.25],[1,-.86]].map(([x,y])=>q(x,y,SKZ(x)*.8)),.018);
+  for(const s of [1,-1]){zig([q(s*.95,-.22,.7),q(s*.99,-.06,.7)],.012);const a=q(s*.8,-.36,.6),b1=q(s*1.0,-.9,.75),c1=q(s*.7,-1.3,.6);ctx.strokeStyle='rgba(95,72,45,.25)';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(b1.x,b1.y,c1.x,c1.y);ctx.stroke();ctx.strokeStyle='rgba(95,72,45,.55)'}
+  // brows + orbits
+  const orb=(cx,cy,a,bb,r,k=1)=>{const Q=new Path2D();for(let i=0;i<=40;i++){const th=i/40*Math.PI*2,cc=Math.cos(th),ss=Math.sin(th),v=rot(V(a*k*Math.sign(cc)*Math.abs(cc)**.72,bb*k*Math.sign(ss)*Math.abs(ss)**.72),r);i?Q.lineTo(cx+v.x,cy+v.y):Q.moveTo(cx+v.x,cy+v.y)}Q.closePath();return Q};
+  for(const s of [1,-1]){
+    const b0=q(s*.1,-.3,.05),b1=q(s*.45,-.47,.15),b2=q(s*.86,-.3,.4);ctx.lineCap='round';ctx.strokeStyle='rgba(255,252,240,.75)';ctx.lineWidth=.07;ctx.beginPath();ctx.moveTo(b0.x,b0.y);ctx.quadraticCurveTo(b1.x,b1.y,b2.x,b2.y);ctx.stroke();
+    const oc=q(s*.5,.03,.15),o=orb(oc.x,oc.y,.36,.31,s*.1);
+    ctx.fillStyle=RG(oc.x,oc.y+.03,.02,.4,[[0,'#090605'],[.55,'#1c140d'],[.85,'#4d3b26'],[1,'#8a7150']]);ctx.fill(o);ctx.strokeStyle='#f1e7cf';ctx.lineWidth=.055;ctx.stroke(o);
+    ctx.strokeStyle='rgba(20,12,6,.55)';ctx.lineWidth=.03;ctx.stroke(orb(oc.x,oc.y+.01,.36,.31,s*.1,.88));
+    const P2=(x,y,z,rx,ry,r,f)=>{const p=q(x,y,z);ELL(p.x,p.y,rx,ry,r,f)};
+    P2(s*.42,-.07,.2,.11,.025,s*-.45,'rgba(0,0,0,.75)');P2(s*.33,-.01,.2,.025,.025,0,'rgba(0,0,0,.8)');P2(s*.2,.1,.1,.03,.06,0,'rgba(30,20,12,.6)');
+    P2(s*.38,-.34,.12,.025,.018,0,'rgba(40,28,16,.7)');P2(s*.45,.48,.2,.035,.026,0,'rgba(30,20,12,.8)');P2(s*.86,.2,.45,.015,.015,0,'rgba(30,20,12,.7)');
+    const z1=q(s*.58,.52,.25),z2=q(s*.88,.48,.45),z3=q(s*1.04,.22,.6);ctx.strokeStyle='rgba(70,50,28,.45)';ctx.lineWidth=2*px;ctx.beginPath();ctx.moveTo(z1.x,z1.y);ctx.quadraticCurveTo(z2.x,z2.y,z3.x,z3.y);ctx.stroke();
+  }
+  // nose
+  const nb=pathOf([q(-.07,-.2,0),q(.07,-.2,0),q(.14,.4,-.05),q(0,.45,-.1),q(-.14,.4,-.05)]);ctx.fillStyle='#ece0c3';ctx.fill(nb);ctx.strokeStyle='rgba(95,72,45,.6)';ctx.lineWidth=px;ctx.stroke(nb);
+  const ap=pathOf(mir([[0,.42],[.1,.46],[.19,.62],[.21,.8],[.15,.93],[.05,.97],[0,.95]]).map(([x,y])=>q(x,y,-.05)));const ac=q(0,.72,-.05);
+  ctx.fillStyle=RG(ac.x,ac.y,.02,.32,[[0,'#050302'],[.7,'#1d140c'],[1,'#4a3824']]);ctx.fill(ap);ctx.strokeStyle='rgba(240,230,205,.8)';ctx.lineWidth=.025;ctx.stroke(ap);
+  for(const s of [1,-1]){const p=q(s*.1,.78,0);ELL(p.x,p.y,.06,.1,0,'#3b2d1e')}
+  {const p=q(0,.48,-.05);ctx.fillStyle='#8c7656';ctx.fillRect(p.x-.015,p.y,.03,.45)}
+  // upper teeth + roots
+  ctx.strokeStyle='rgba(120,92,58,.35)';ctx.lineWidth=1.6*px;
+  for(const s of [1,-1])for(const [x0,w,h] of UPT){const x=s*x0*.82,p=q(x,0,tz(x)),y=yo(Math.abs(x))-h;ctx.beginPath();ctx.moveTo(p.x,y-.02);ctx.lineTo(p.x*.97,y-.3);ctx.stroke()}
+  for(let k=UPT.length-1;k>=0;k--)for(const s of [1,-1]){const [x0,w,h,ty]=UPT[k],x=s*x0*.82,p=q(x,0,tz(x));tooth(p.x,yo(Math.abs(x))-h,yo(Math.abs(x)),w*.84,ty,true,px)}
+  ctx.restore();
+}
+const MDS=[[.1,.08],[.17,.12],[.22,.24],[.32,.2],[.43,.11],[.5,.26],[.58,.58],[.75,.63],[1.03,.62],[1.09,.66],[1.07,.78],[1.04,.88],[.94,.98],[.6,.92],[.3,.84],[.17,.78],[.1,.58],[.06,.32],[.06,.16]];
+const CRS=[[.95,-.3],[1,-.42],[.99,-.62],[.9,-.92],[.68,-1.17],[.35,-1.32],[0,-1.34],[-.35,-1.24],[-.65,-1.02],[-.85,-.7],[-.92,-.38],[-.86,-.12],[-.76,.02],[-.55,.12],[-.3,.18],[-.1,.24],[-.03,.36],[.05,.26],[.12,.12],[.3,.1],[.5,.14],[.62,.28],[.68,.42],[.85,.46],[1.05,.44],[1.12,.42],[1.14,.3],[1.16,.22],[1.08,.18],[1.07,.05],[1.13,-.08],[1.02,-.2],[.97,-.27]];
+function skullSide(G){
+  const {E,N,Df}=G,Y=Df;let X=perp(Y);if(X.x*(N.x-E.x)+X.y*(N.y-E.y)<0)X=mul(X,-1);
+  const s=(G.fh?Math.min(G.fs/.54,G.fh/1.3):G.fs/.54),sx=s*Math.max(.72,Math.min(1,G.sy)),o=add(sub(N,mul(X,.95*sx)),mul(Y,.3*s)),px=1/s,jaw=Math.min(1,G.open/.85)*.5;
+  ctx.save();ctx.transform(X.x*sx,X.y*sx,Y.x*s,Y.y*s,o.x,o.y);
+  const P=a=>pathOf(a.map(([x,y])=>V(x,y))),bg=()=>RG(.3,-.7,.05,1.5,[[0,'#fbf6ea'],[.45,'#ebdec0'],[.8,'#cdb98f'],[1,'#a68d63']]);
+  const C=P(CRS);ctx.fillStyle=bg();ctx.fill(C);
+  ctx.save();ctx.clip(C);ELL(.4,-.35,.4,.32,0,RG(.4,-.35,.02,.45,[[0,'rgba(80,58,34,.5)'],[1,'rgba(80,58,34,0)']]));ELL(.25,-.85,.6,.4,0,RG(.25,-.85,.02,.6,[[0,'rgba(255,255,255,.3)'],[1,'rgba(255,255,255,0)']]));ctx.restore();
+  ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.4*px;ctx.stroke(C);
+  ctx.strokeStyle='rgba(95,72,45,.55)';ctx.lineWidth=px;zig([V(.62,-1.2),V(.58,-.75),V(.55,-.42)],.015);zig([V(-.42,-1.2),V(-.6,-.6),V(-.68,-.1)],.015);
+  ctx.beginPath();const sq=spline([V(.55,-.42),V(.3,-.62),V(-.1,-.6),V(-.35,-.3)],5);sq.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  ctx.strokeStyle='rgba(95,72,45,.25)';ctx.beginPath();const tl=spline([V(.85,-.55),V(.4,-.95),V(-.2,-.95),V(-.5,-.6)],5);tl.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  // orbit, nose, ear, mastoid, styloid
+  ELL(.87,-.22,.1,.17,0,RG(.87,-.22,.01,.17,[[0,'#090605'],[.7,'#2a1f14'],[1,'#7a6343']]));
+  const bs=(pts,w)=>{const q=spline(pts,5);ctx.lineCap='round';ctx.lineJoin='round';for(const [lw,c] of [[w+3*px,'rgba(70,52,30,.9)'],[w,'#efe6cf'],[w*.25,'rgba(255,255,255,.55)']]){ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}};
+  bs([V(.8,-.42),V(.76,-.25),V(.79,-.06)],.05);bs([V(.95,-.3),V(1.05,-.18),V(1.13,-.08)],.035);
+  ELL(1.08,.1,.03,.09,0,'#1a120b');ELL(0,0,.045,.055,0,RG(0,0,.005,.06,[[0,'#000'],[1,'#3a2c1d']]));
+  ELL(-.04,.25,.06,.09,0,'rgba(255,255,255,.25)');ctx.strokeStyle='#d9c9a3';ctx.lineWidth=.018;ctx.beginPath();ctx.moveTo(.04,.2);ctx.lineTo(.15,.44);ctx.stroke();
+  // upper teeth
+  const TS=[[1.09,.05,.13,'i'],[1.03,.055,.12,'i'],[.97,.06,.15,'c'],[.9,.065,.11,'p'],[.83,.065,.11,'p'],[.75,.085,.1,'m'],[.66,.085,.1,'m'],[.58,.075,.09,'m']];
+  for(const [x,w,h,ty] of TS)tooth(x,.58-h,.58,w,ty,true,px);
+  // mandible (rotates around condyle with mouth opening)
+  ctx.save();ctx.translate(.1,.08);ctx.rotate(jaw);ctx.translate(-.1,-.08);
+  if(jaw>.03){ctx.fillStyle='#1a0806';ctx.beginPath();ctx.moveTo(.55,.58);ctx.lineTo(1.12,.58);ctx.lineTo(1.1,.62);ctx.lineTo(.55,.63);ctx.closePath();ctx.fill()}
+  const M=P(MDS);ctx.fillStyle=bg();ctx.fill(M);ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.4*px;ctx.stroke(M);
+  ELL(.82,.8,.025,.02,0,'rgba(30,20,12,.8)');ELL(.3,.62,.14,.16,0,RG(.3,.62,.01,.17,[[0,'rgba(80,58,34,.25)'],[1,'rgba(80,58,34,0)']]));
+  for(const [x,w,h,ty] of TS)tooth(x-.025,.585,.585+h*.95,w,ty,false,px);
+  ctx.restore();
+  // zygomatic arch over coronoid
+  const Z=P([[.12,-.01],[.4,-.03],[.62,-.05],[.76,-.1],[.82,0],[.8,.12],[.66,.16],[.5,.08],[.12,.07]]);ctx.fillStyle=bg();ctx.fill(Z);ctx.strokeStyle='rgba(70,52,30,.85)';ctx.lineWidth=1.2*px;ctx.stroke(Z);
+  ctx.restore();
+}
+function skullBack(b){
+  const {P,hw,upB}=b,rv=V(-upB.y,upB.x),O=add(mid(P[7],P[8]),mul(upB,hw*.05)),e=hw,px=1/e,D=V(-rv.y,rv.x);
+  ctx.save();ctx.transform(rv.x*e,rv.y*e,D.x*e,D.y*e,O.x,O.y);
+  const mand=[[.36,.2],[.33,.38],[.25,.47],[.12,.52],[0,.53]];ctx.globalAlpha*=.85;
+  const mq=spline([...mand.map(([x,y])=>V(x,y)),...mand.slice(0,-1).reverse().map(([x,y])=>V(-x,y))],5);
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=.09;ctx.beginPath();mq.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  ctx.strokeStyle='#e2d3ae';ctx.lineWidth=.075;ctx.stroke();ctx.globalAlpha/=.85;
+  const pts=[[0,-.95],[.3,-.9],[.48,-.68],[.53,-.4],[.52,-.12],[.47,.08],[.43,.2],[.4,.3],[.35,.27],[.32,.2],[.2,.24],[.08,.27],[0,.28]];
+  const S=pathOf([...pts,...pts.slice(1,-1).reverse().map(([x,y])=>[-x,y])].map(([x,y])=>V(x,y)));
+  ctx.fillStyle=RG(-.1,-.5,.05,1.1,[[0,'#f8f2e2'],[.5,'#e6d8b5'],[1,'#b8a077']]);ctx.fill(S);ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=1.4*px;ctx.stroke(S);
+  ctx.strokeStyle='rgba(95,72,45,.6)';ctx.lineWidth=px;zig([V(-.47,.02),V(-.25,-.3),V(0,-.47),V(.25,-.3),V(.47,.02)],.012);zig([V(0,-.47),V(0,-.94)],.01);
+  ELL(0,.13,.05,.035,0,'rgba(255,255,255,.5)');ctx.strokeStyle='rgba(95,72,45,.45)';ctx.beginPath();ctx.moveTo(-.32,.17);ctx.quadraticCurveTo(0,.06,.32,.17);ctx.stroke();
+  for(const s of [1,-1])ELL(s*.39,.25,.045,.06,0,'#eadcb9');
+  ctx.restore();
+}
+function drawSkull(b){
+  const F=b.F;
+  if(F){const p=F.p;
+    if(Math.abs(F.yaw)<.75){const eR=mid(p[33],p[133]),eL=mid(p[263],p[362]),X=nrm(sub(eL,eR));let D=perp(X);if(D.x*(p[152].x-p[168].x)+D.y*(p[152].y-p[168].y)<0)D=mul(D,-1);
+      const cy=Math.max(.55,Math.cos(F.yaw)),ests=[len(sub(p[168],p[2]))/.85,len(sub(eL,eR))/cy,len(sub(p[33],p[263]))/(1.41*cy),len(sub(p[234],p[454]))/(2.43*cy),len(sub(p[168],p[152]))/2.0].sort((a,b)=>a-b),e=ests[2],O=add(p[168],mul(D,.12*e)),pr=v=>((v.x-O.x)*D.x+(v.y-O.y)*D.y)/e;
+      const ym=Math.min(1.75,Math.max(1.15,pr(p[13])+.04)),d=Math.min(.9,Math.max(0,pr(p[14])-pr(p[13])-.04))*.62;
+      skullFront({O,X,D,e,c:Math.cos(F.yaw),t:Math.tan(F.yaw),ym,d})}
+    else{const E=len(sub(p[1],p[234]))>len(sub(p[1],p[454]))?p[234]:p[454];skullSide({E,N:p[168],Df:F.Df,fs:F.fs,fh:len(sub(p[168],p[152]))-len(sub(p[13],p[14]))*.6,sy:Math.abs(Math.sin(F.yaw)),open:F.open})}
+    return}
+  const {P,front,hw,upB}=b;
+  if(!front){skullBack(b);return}
+  const X=nrm(sub(P[2],P[5]));let D=perp(X);const mo=mid(P[9],P[10]);if(D.x*(mo.x-P[0].x)+D.y*(mo.y-P[0].y)<0)D=mul(D,-1);
+  const ex=sub(P[7],P[8]),r=((P[0].x-P[8].x)*ex.x+(P[0].y-P[8].y)*ex.y)/((ex.x*ex.x+ex.y*ex.y)||1),yaw=Math.asin(Math.max(-1,Math.min(1,(r-.5)*2.3)));
+  if(Math.abs(yaw)>.75){const vi=b.vis?(b.vis[7]>b.vis[8]?7:8):(len(sub(P[0],P[7]))>len(sub(P[0],P[8]))?7:8),E=P[vi],eye=vi===7?P[2]:P[5];skullSide({E,N:lerp(eye,P[0],.35),Df:mul(upB,-1),fs:Math.max(hw*.36,(b.BS||0)*.135),sy:Math.abs(Math.sin(yaw)),open:0});return}
+  const e=Math.max(len(sub(P[2],P[5])),hw*.3),O=mid(P[2],P[5]),ym=Math.min(1.75,Math.max(1.15,((mo.x-O.x)*D.x+(mo.y-O.y)*D.y)/e+.05));
+  skullFront({O,X,D,e,c:Math.cos(yaw),t:Math.tan(yaw),ym,d:0});
+}
+
+/* =================== FACE =================== */
+const CANON=[[0.0,-3.41,5.98],[0.0,-1.13,7.48],[0.0,-2.09,6.06],[-0.46,0.96,6.63],[0.0,-0.46,7.59],[0.0,0.37,7.24],[0.0,2.47,5.79],[-4.25,2.58,3.28],[0.0,4.02,5.28],[0.0,4.89,5.39],[0.0,8.26,4.48],[0.0,-3.71,5.86],[0.0,-3.92,5.57],[0.0,-3.99,5.22],[0.0,-4.54,5.4],[0.0,-4.75,5.53],[0.0,-5.02,5.6],[0.0,-5.37,5.54],[0.0,-6.15,5.07],[0.0,-1.5,7.11],[-0.42,-1.47,6.45],[-7.09,5.43,0.1],[-2.63,2.04,3.85],[-3.2,1.99,3.8],[-3.78,2.04,3.65],[-4.47,2.42,3.16],[-2.16,2.19,3.85],[-3.21,3.22,4.12],[-2.67,3.21,4.09],[-3.75,3.17,3.97],[-4.16,3.06,3.72],[-5.06,1.93,2.78],[-2.27,-7.43,4.39],[-4.45,2.66,3.17],[-7.21,2.26,0.07],[-5.8,2.35,2.2],[-2.84,-0.72,4.43],[-0.71,-3.33,5.88],[-0.61,-3.92,5.44],[-1.43,-3.5,5.5],[-1.91,-3.8,5.03],[-1.13,-3.97,5.19],[-1.56,-4.08,4.84],[-2.65,-5.0,4.19],[-0.43,-1.09,7.36],[-0.5,-0.48,7.44],[-5.25,3.88,3.36],[-1.72,0.97,4.56],[-1.61,-0.94,5.81],[-1.65,-0.61,5.58],[-4.77,-0.7,3.53],[-0.48,0.3,7.1],[-3.73,4.51,4.55],[-4.59,4.3,4.05],[-6.28,6.62,1.43],[-1.22,4.14,5.11],[-2.19,3.1,4.0],[-3.1,-4.35,4.1],[-6.72,-4.79,-1.75],[-1.19,-1.31,5.74],[-0.73,-1.59,5.83],[-2.46,-4.34,4.28],[-2.2,-4.3,4.16],[-4.99,4.8,3.75],[-1.59,-1.26,5.46],[-2.64,4.52,4.92],[-2.76,5.1,5.02],[-3.52,8.01,3.73],[-5.6,5.72,2.72],[-3.06,6.57,4.53],[-5.72,4.25,2.83],[-6.37,4.79,1.59],[-0.67,-3.69,5.74],[-1.26,-3.79,5.42],[-1.73,-3.95,5.0],[-1.04,-1.46,5.66],[-2.32,-4.33,4.26],[-2.06,-4.48,4.52],[-2.15,-4.28,4.04],[-0.95,-1.04,6.51],[-1.47,-4.04,4.6],[-1.02,-3.99,4.93],[-0.53,-3.99,5.14],[-0.77,-6.1,4.99],[-0.7,-5.29,5.45],[-0.67,-4.95,5.51],[-0.63,-4.7,5.45],[-0.58,-4.52,5.34],[-1.54,-4.42,4.75],[-1.62,-4.48,4.81],[-1.73,-4.62,4.85],[-1.84,-4.83,4.82],[-2.37,-3.11,4.87],[-7.54,-1.05,-2.43],[0.0,-1.72,6.6],[-1.83,-4.4,4.4],[-1.93,-4.41,4.5],[-0.6,-2.01,5.87],[-1.41,-1.71,5.24],[-0.66,-1.82,5.86],[-2.34,0.57,4.29],[-3.33,0.1,4.11],[-1.73,-0.92,5.27],[-5.13,7.49,2.66],[-4.54,6.32,3.68],[-3.99,5.11,4.47],[-2.17,-5.44,4.46],[-1.4,5.01,5.32],[-1.62,6.6,4.92],[-1.89,8.24,4.27],[-4.2,2.24,3.38],[-5.73,1.41,2.43],[-1.86,2.36,3.84],[-4.99,3.07,3.08],[-1.3,1.42,4.83],[-1.31,-0.67,6.42],[-6.47,0.94,1.69],[-5.26,0.95,2.97],[-4.43,0.72,3.52],[-3.3,0.86,3.87],[-2.43,1.13,4.04],[-1.82,1.47,4.22],[-0.56,2.31,5.57],[-6.34,-0.53,1.88],[-5.59,3.21,2.69],[-0.24,-1.46,7.07],[-1.61,0.34,4.9],[-7.74,2.36,-2.01],[-1.39,1.85,4.45],[-1.79,-0.98,4.85],[-4.67,2.66,3.08],[-1.33,-0.28,6.1],[-7.27,-2.89,-2.25],[-1.86,2.59,3.76],[-0.92,0.07,6.67],[-5.0,-6.14,1.89],[-5.09,-7.18,0.71],[-7.16,-0.81,-0.07],[-5.84,-5.25,0.92],[-6.85,3.66,0.72],[-2.41,-8.26,4.12],[-0.18,-1.69,6.57],[-2.1,-0.16,4.57],[-6.41,2.24,1.56],[-3.67,2.36,3.64],[-3.18,2.29,3.78],[-2.2,-4.6,4.48],[-6.23,-1.94,1.66],[-1.29,-9.3,4.09],[-3.21,-8.53,2.8],[-4.07,-7.99,1.93],[0.0,6.55,5.03],[0.0,-9.4,4.26],[-2.72,2.32,3.78],[-2.29,2.4,3.7],[-2.0,2.5,3.69],[-6.13,3.4,2.04],[-2.29,2.89,3.78],[-2.72,2.96,3.87],[-3.18,2.96,3.88],[-3.67,2.93,3.72],[-4.02,2.86,3.48],[-7.56,4.11,-0.99],[-4.02,2.48,3.44],[0.0,-2.52,5.93],[-1.78,-2.68,5.21],[-1.22,-1.18,5.95],[-0.73,-2.54,5.82],[0.0,3.27,5.24],[-4.14,-7.0,2.67],[-3.31,-7.66,3.38],[-1.31,-8.64,4.7],[-5.94,-6.22,-0.63],[-2.0,2.74,3.74],[-0.9,1.24,5.75],[0.0,-8.77,4.89],[-2.31,-8.97,3.61],[-6.95,-2.44,-0.13],[-1.1,-4.46,5.12],[-1.18,-4.58,5.19],[-1.26,-4.79,5.24],[-1.33,-5.11,5.21],[-1.55,-5.82,4.76],[-1.95,-4.18,4.43],[-2.12,-4.14,4.56],[-2.29,-4.05,4.58],[-2.85,-3.67,4.48],[-5.28,-2.24,2.86],[-0.95,1.91,5.2],[-1.31,3.1,4.23],[-1.78,2.86,3.88],[-1.85,-4.1,4.25],[-5.44,-4.03,2.11],[-0.77,3.18,4.86],[-1.94,-6.61,4.52],[0.0,1.06,6.77],[-0.52,1.58,6.15],[0.0,1.73,6.32],[-1.25,0.23,5.68],[0.0,-7.94,5.18],[0.0,-6.99,5.15],[-1.0,-6.93,4.98],[-3.29,-5.38,3.8],[-2.31,-1.57,4.59],[-2.68,-6.11,4.1],[-3.83,-1.54,4.14],[-2.96,-2.27,4.44],[-4.39,-2.68,3.64],[-1.22,-7.83,4.97],[-1.54,-0.14,5.2],[-3.88,-6.04,3.31],[-3.08,-6.81,3.81],[-3.75,-4.5,3.73],[-6.09,-3.21,1.47],[-4.59,-4.73,2.98],[-6.58,-3.94,0.07],[-3.49,-3.2,4.13],[-1.26,0.8,5.31],[-1.13,-0.93,6.54],[-1.44,-1.14,5.91],[-0.92,-0.53,7.0],[-1.76,3.53,4.33],[-2.63,3.71,4.36],[-3.39,3.72,4.31],[-4.08,3.68,4.08],[-4.62,3.47,3.65],[-5.17,2.54,2.67],[-7.3,0.76,-0.05],[-4.71,1.65,3.11],[-4.07,1.48,3.48],[-3.27,1.47,3.73],[-2.53,1.62,3.87],[-1.97,1.86,3.96],[-1.58,2.1,4.08],[-7.66,0.67,-2.44],[-1.4,-1.34,5.63],[-0.88,0.66,6.23],[-0.77,-0.97,7.08],[-0.46,-1.33,6.79],[-0.75,-1.07,6.8],[-1.24,-1.59,5.48],[-0.39,-1.41,6.96],[-0.32,-1.61,6.51],[-1.64,2.56,3.86],[-1.26,2.47,4.2],[-1.03,2.38,4.62],[-4.25,2.77,3.32],[-4.53,2.91,3.34],[0.46,0.96,6.63],[4.25,2.58,3.28],[0.42,-1.47,6.45],[7.09,5.43,0.1],[2.63,2.04,3.85],[3.2,1.99,3.8],[3.78,2.04,3.65],[4.47,2.42,3.16],[2.16,2.19,3.85],[3.21,3.22,4.12],[2.67,3.21,4.09],[3.75,3.17,3.97],[4.16,3.06,3.72],[5.06,1.93,2.78],[2.27,-7.43,4.39],[4.45,2.66,3.17],[7.21,2.26,0.07],[5.8,2.35,2.2],[2.84,-0.72,4.43],[0.71,-3.33,5.88],[0.61,-3.92,5.44],[1.43,-3.5,5.5],[1.91,-3.8,5.03],[1.13,-3.97,5.19],[1.56,-4.08,4.84],[2.65,-5.0,4.19],[0.43,-1.09,7.36],[0.5,-0.48,7.44],[5.25,3.88,3.36],[1.72,0.97,4.56],[1.61,-0.94,5.81],[1.65,-0.61,5.58],[4.77,-0.7,3.53],[0.48,0.3,7.1],[3.73,4.51,4.55],[4.59,4.3,4.05],[6.28,6.62,1.43],[1.22,4.14,5.11],[2.19,3.1,4.0],[3.1,-4.35,4.1],[6.72,-4.79,-1.75],[1.19,-1.31,5.74],[0.73,-1.59,5.83],[2.46,-4.34,4.28],[2.2,-4.3,4.16],[4.99,4.8,3.75],[1.59,-1.26,5.46],[2.64,4.52,4.92],[2.76,5.1,5.02],[3.52,8.01,3.73],[5.6,5.72,2.72],[3.06,6.57,4.53],[5.72,4.25,2.83],[6.37,4.79,1.59],[0.67,-3.69,5.74],[1.26,-3.79,5.42],[1.73,-3.95,5.0],[1.04,-1.46,5.66],[2.32,-4.33,4.26],[2.06,-4.48,4.52],[2.15,-4.28,4.04],[0.95,-1.04,6.51],[1.47,-4.04,4.6],[1.02,-3.99,4.93],[0.53,-3.99,5.14],[0.77,-6.1,4.99],[0.7,-5.29,5.45],[0.67,-4.95,5.51],[0.63,-4.7,5.45],[0.58,-4.52,5.34],[1.54,-4.42,4.75],[1.62,-4.48,4.81],[1.73,-4.62,4.85],[1.84,-4.83,4.82],[2.37,-3.11,4.87],[7.54,-1.05,-2.43],[1.83,-4.4,4.4],[1.93,-4.41,4.5],[0.6,-2.01,5.87],[1.41,-1.71,5.24],[0.66,-1.82,5.86],[2.34,0.57,4.29],[3.33,0.1,4.11],[1.73,-0.92,5.27],[5.13,7.49,2.66],[4.54,6.32,3.68],[3.99,5.11,4.47],[2.17,-5.44,4.46],[1.4,5.01,5.32],[1.62,6.6,4.92],[1.89,8.24,4.27],[4.2,2.24,3.38],[5.73,1.41,2.43],[1.86,2.36,3.84],[4.99,3.07,3.08],[1.3,1.42,4.83],[1.31,-0.67,6.42],[6.47,0.94,1.69],[5.26,0.95,2.97],[4.43,0.72,3.52],[3.3,0.86,3.87],[2.43,1.13,4.04],[1.82,1.47,4.22],[0.56,2.31,5.57],[6.34,-0.53,1.88],[5.59,3.21,2.69],[0.24,-1.46,7.07],[1.61,0.34,4.9],[7.74,2.36,-2.01],[1.39,1.85,4.45],[1.79,-0.98,4.85],[4.67,2.66,3.08],[1.33,-0.28,6.1],[7.27,-2.89,-2.25],[1.86,2.59,3.76],[0.92,0.07,6.67],[5.0,-6.14,1.89],[5.09,-7.18,0.71],[7.16,-0.81,-0.07],[5.84,-5.25,0.92],[6.85,3.66,0.72],[2.41,-8.26,4.12],[0.18,-1.69,6.57],[2.1,-0.16,4.57],[6.41,2.24,1.56],[3.67,2.36,3.64],[3.18,2.29,3.78],[2.2,-4.6,4.48],[6.23,-1.94,1.66],[1.29,-9.3,4.09],[3.21,-8.53,2.8],[4.07,-7.99,1.93],[2.72,2.32,3.78],[2.29,2.4,3.7],[2.0,2.5,3.69],[6.13,3.4,2.04],[2.29,2.89,3.78],[2.72,2.96,3.87],[3.18,2.96,3.88],[3.67,2.93,3.72],[4.02,2.86,3.48],[7.56,4.11,-0.99],[4.02,2.48,3.44],[1.78,-2.68,5.21],[1.22,-1.18,5.95],[0.73,-2.54,5.82],[4.14,-7.0,2.67],[3.31,-7.66,3.38],[1.31,-8.64,4.7],[5.94,-6.22,-0.63],[2.0,2.74,3.74],[0.9,1.24,5.75],[2.31,-8.97,3.61],[6.95,-2.44,-0.13],[1.1,-4.46,5.12],[1.18,-4.58,5.19],[1.26,-4.79,5.24],[1.33,-5.11,5.21],[1.55,-5.82,4.76],[1.95,-4.18,4.43],[2.12,-4.14,4.56],[2.29,-4.05,4.58],[2.85,-3.67,4.48],[5.28,-2.24,2.86],[0.95,1.91,5.2],[1.31,3.1,4.23],[1.78,2.86,3.88],[1.85,-4.1,4.25],[5.44,-4.03,2.11],[0.77,3.18,4.86],[1.94,-6.61,4.52],[0.52,1.58,6.15],[1.25,0.23,5.68],[1.0,-6.93,4.98],[3.29,-5.38,3.8],[2.31,-1.57,4.59],[2.68,-6.11,4.1],[3.83,-1.54,4.14],[2.96,-2.27,4.44],[4.39,-2.68,3.64],[1.22,-7.83,4.97],[1.54,-0.14,5.2],[3.88,-6.04,3.31],[3.08,-6.81,3.81],[3.75,-4.5,3.73],[6.09,-3.21,1.47],[4.59,-4.73,2.98],[6.58,-3.94,0.07],[3.49,-3.2,4.13],[1.26,0.8,5.31],[1.13,-0.93,6.54],[1.44,-1.14,5.91],[0.92,-0.53,7.0],[1.76,3.53,4.33],[2.63,3.71,4.36],[3.39,3.72,4.31],[4.08,3.68,4.08],[4.62,3.47,3.65],[5.17,2.54,2.67],[7.3,0.76,-0.05],[4.71,1.65,3.11],[4.07,1.48,3.48],[3.27,1.47,3.73],[2.53,1.62,3.87],[1.97,1.86,3.96],[1.58,2.1,4.08],[7.66,0.67,-2.44],[1.4,-1.34,5.63],[0.88,0.66,6.23],[0.77,-0.97,7.08],[0.46,-1.33,6.79],[0.75,-1.07,6.8],[1.24,-1.59,5.48],[0.39,-1.41,6.96],[0.32,-1.61,6.51],[1.64,2.56,3.86],[1.26,2.47,4.2],[1.03,2.38,4.62],[4.25,2.77,3.32],[4.53,2.91,3.34]];
+const SIDE=[{brow:[107,66,105,63,70],top:[151,109,67,103,54],e:[33,133,159,145],cheek:116,cheek2:117,uo:118,corner:61,ulip:40,llip:84,llip2:181,jaw:172,jaw2:136,jaw3:150,chin:148,chin2:176,ala:129,temple:[162,21,54,103],ear:234,side:132,lu:[61,40,37,0],ll:[61,91,84,17]},
+  {brow:[336,296,334,293,300],top:[151,338,297,332,284],e:[263,362,386,374],cheek:345,cheek2:346,uo:347,corner:291,ulip:270,llip:314,llip2:405,jaw:397,jaw2:365,jaw3:379,chin:377,chin2:400,ala:358,temple:[389,251,284,332],ear:454,side:361,lu:[291,270,267,0],ll:[291,321,314,17]}];
+const LIPO=[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+let ACT=0;
+const hx=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mixHex=(a,b,t)=>{const A=hx(a),B=hx(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'};
+function musCols(){if(ACT<.03)return ['#7e1d14','#e0533d','#8a2318'];const t=Math.min(1,ACT);return [mixHex('#7e1d14','#a8521a',t),mixHex('#e0533d','#ffb347',t),mixHex('#8a2318','#c4561c',t)]}
+function glow(fn){if(ACT>.3){ctx.shadowColor='rgba(255,180,70,.9)';ctx.shadowBlur=16*ACT}fn();ctx.shadowBlur=0}
+function faceData(p,bs){
+  const fs=len(sub(p[168],p[2]))||1,A=nrm(sub(p[454],p[234])),den=(p[454].x-p[234].x)*A.x+(p[454].y-p[234].y)*A.y||1;
+  const r=((p[1].x-p[234].x)*A.x+(p[1].y-p[234].y)*A.y)/den,yaw=Math.asin(Math.max(-1,Math.min(1,(r-.5)*2.1))),open=len(sub(p[13],p[14]))/fs;
+  const g=k=>bs&&bs[k]||0,av=(a,b)=>(g(a)+g(b))/2;
+  const ex={jaw:Math.max(g('jawOpen'),Math.min(1,open/.7)),smile:av('mouthSmileLeft','mouthSmileRight'),brow:Math.max(g('browInnerUp'),av('browOuterUpLeft','browOuterUpRight')),blink:av('eyeBlinkLeft','eyeBlinkRight'),squint:av('eyeSquintLeft','eyeSquintRight'),
+    pucker:Math.max(g('mouthPucker'),g('mouthFunnel')),frown:av('mouthFrownLeft','mouthFrownRight'),browDown:av('browDownLeft','browDownRight'),sneer:av('noseSneerLeft','noseSneerRight'),puff:g('cheekPuff'),lower:av('mouthLowerDownLeft','mouthLowerDownRight'),shrug:g('mouthShrugLower'),stretch:av('mouthStretchLeft','mouthStretchRight'),press:av('mouthPressLeft','mouthPressRight')};
+  return {p,fs,yaw,open,ex,A,Df:nrm(sub(p[152],p[168]))};
+}
+function exprText(F){const e=F.ex,o=[];if(e.jaw>.35)o.push('פה פתוח');if(e.smile>.45)o.push('חיוך');if(e.brow>.45)o.push('גבות מורמות');if(e.browDown>.45)o.push('כיווץ גבות');if(e.blink>.55)o.push('עיניים עצומות');if(e.pucker>.45)o.push('שפתיים מכווצות');if(e.frown>.4)o.push('זעף');if(e.puff>.4)o.push('לחיים נפוחות');return o.join(' · ')}
+const nearSide=F=>F.yaw>0?0:1,farSkip=(F,k)=>(k===1&&F.yaw>.45)||(k===0&&F.yaw<-.45);
+function ringMus(c,ax,ro,ri,lines=3){
+  const r=Math.atan2(ax.y,ax.x),P=new Path2D();P.ellipse(c.x,c.y,ro[0],ro[1],r,0,Math.PI*2);P.moveTo(c.x+Math.cos(r)*ri[0],c.y+Math.sin(r)*ri[0]);P.ellipse(c.x,c.y,ri[0],ri[1],r,0,Math.PI*2,true);
+  const C=musCols(),g=ctx.createRadialGradient(c.x,c.y,Math.min(ri[0],ri[1]),c.x,c.y,Math.max(ro[0],ro[1]));g.addColorStop(0,C[0]);g.addColorStop(.5,C[1]);g.addColorStop(1,C[2]);ctx.fillStyle=g;glow(()=>ctx.fill(P,'evenodd'));
+  ctx.strokeStyle='rgba(70,8,4,.4)';ctx.lineWidth=1;for(let i=1;i<=lines;i++){const k=i/(lines+1);ctx.beginPath();ctx.ellipse(c.x,c.y,ri[0]+(ro[0]-ri[0])*k,ri[1]+(ro[1]-ri[1])*k,r,0,Math.PI*2);ctx.stroke()}
+  ctx.strokeStyle='rgba(60,6,3,.7)';ctx.lineWidth=1.2;ctx.stroke(P);
+}
+function faceMuscles(F,neck){
+  const {p,fs,ex,Df,A}=F,ks=nearSide(F);
+  const L=(n,a,pt)=>lab(a>.35?n+' · פעיל':n,pt);
+  if(neck){const nb=add(p[152],mul(Df,1.9*fs));for(const k of [0,1]){if(farSkip(F,k))continue;const S=SIDE[k],sg=k?1:-1;ACT=0;
+      belly(add(p[S.ear],mul(Df,.45*fs)),add(nb,mul(A,sg*.18*fs)),.075*fs,6);if(k===ks)L('שריר הצוואר (SCM)',0,lerp(add(p[S.ear],mul(Df,.45*fs)),nb,.5))}}
+  for(const k of [0,1]){
+    if(farSkip(F,k))continue;const S=SIDE[k],P=i=>p[i],near=k===ks;
+    ACT=0;fan(lerp(P(S.ear),P(S.cheek),.4),S.temple.map(P),14);
+    ACT=ex.press*.6;belly(lerp(P(S.ear),P(S.cheek),.28),lerp(P(S.jaw),P(S.jaw2),.35),.085*fs,7);const mas=ACT;
+    ACT=ex.brow;sheet([...S.brow.map(P),...S.top.map(P).reverse()],S.brow.map(P),S.top.map(P),12);const fr=ACT;
+    ACT=ex.browDown;belly(P(S.brow[0]),P(S.brow[2]),.04*fs,3);
+    const c=mid(P(S.e[0]),P(S.e[1])),ax=nrm(sub(P(S.e[1]),P(S.e[0]))),ew=len(sub(P(S.e[1]),P(S.e[0]))),op=len(sub(P(S.e[2]),P(S.e[3])));
+    ACT=Math.max(ex.blink,ex.squint);ringMus(c,ax,[ew*.95,ew*.74],[ew*.56,Math.max(op*.6,ew*.08)+ew*.08],3);const oo=ACT;
+    ACT=ex.sneer;belly(lerp(P(S.e[1]),p[6],.5),lerp(P(S.ulip),P(S.ala),.4),.032*fs,3);belly(P(S.ala),lerp(p[6],p[1],.35),.03*fs,3);
+    ACT=ex.smile*.6;belly(P(S.uo),P(S.ulip),.038*fs,4);
+    ACT=ex.smile*.8;belly(P(S.cheek2),lerp(P(S.ulip),P(S.corner),.35),.026*fs,3);
+    ACT=ex.smile;belly(lerp(P(S.ear),P(S.cheek),.55),P(S.corner),.045*fs,5);const zm=ACT;
+    ACT=ex.stretch;belly(lerp(P(S.corner),P(S.side),.75),P(S.corner),.02*fs,3);
+    ACT=ex.frown;belly(P(S.corner),lerp(P(S.jaw2),P(S.jaw3),.5),.045*fs,4);const dao=ACT;
+    ACT=ex.lower;belly(lerp(P(S.llip),P(S.llip2),.5),lerp(P(S.chin),P(S.chin2),.5),.03*fs,3);
+    ACT=ex.puff;ctx.globalAlpha*=.7;belly(lerp(P(S.corner),P(S.ear),.12),lerp(P(S.corner),P(S.ear),.6),.065*fs,4);ctx.globalAlpha/=.7;
+    if(near){L('שריר רקתי',0,P(S.temple[1]));L('מסטר (לעיסה)',mas,lerp(P(S.ear),P(S.jaw),.5));L('שריר המצח',fr,P(S.top[2]));L('עגול העין',oo,add(c,mul(perp(ax),ew*.9)));
+      L('זיגומטי גדול',zm,lerp(lerp(P(S.ear),P(S.cheek),.55),P(S.corner),.5));L('מוריד זווית הפה',dao,lerp(P(S.corner),P(S.jaw2),.55));L('מרים השפה העליונה',ex.smile*.6,P(S.uo))}
+  }
+  ACT=ex.sneer;belly(p[168],p[9],.06*fs,4);
+  ACT=ex.shrug;for(const sg of [1,-1])belly(add(lerp(p[17],p[152],.2),mul(A,sg*.11*fs)),add(lerp(p[17],p[152],.8),mul(A,sg*.07*fs)),.028*fs,3);
+  drawTongue(p[291],p[61],p[13],p[14],p[152],p[454],p[234]);
+  ACT=ex.pucker;{const mc=mid(p[13],p[14]),O=LIPO.map(i=>add(p[i],mul(nrm(sub(p[i],mc)),.2*fs))),I=LIPO.map(i=>p[i]);
+    const oq=spline([...O,O[0]],4),iq=spline([...I,I[0]],4),Q=new Path2D();Q.moveTo(oq[0].x,oq[0].y);oq.forEach(v=>Q.lineTo(v.x,v.y));Q.closePath();Q.moveTo(iq[0].x,iq[0].y);iq.slice().reverse().forEach(v=>Q.lineTo(v.x,v.y));Q.closePath();
+    const C=musCols(),g=ctx.createRadialGradient(mc.x,mc.y,fs*.1,mc.x,mc.y,fs*.9);g.addColorStop(0,C[0]);g.addColorStop(.45,C[1]);g.addColorStop(1,C[2]);ctx.fillStyle=g;glow(()=>ctx.fill(Q,'evenodd'));
+    ctx.strokeStyle='rgba(70,8,4,.4)';ctx.lineWidth=1;for(const k of [.05,.1,.15]){const r=spline([...LIPO.map(i=>add(p[i],mul(nrm(sub(p[i],mc)),k*fs))),add(p[LIPO[0]],mul(nrm(sub(p[LIPO[0]],mc)),k*fs))],4);ctx.beginPath();r.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.stroke()}
+    ctx.strokeStyle='rgba(60,6,3,.7)';ctx.lineWidth=1.2;ctx.stroke(Q);L('עגול הפה',ACT,O[15])}
+  L('שריר הסנטר',ex.shrug,lerp(p[17],p[152],.6));
+  ACT=0;
+}
+function faceVessels(F,neck){
+  const {p,fs,Df,A}=F,ks=nearSide(F);
+  for(const k of [0,1]){
+    if(farSkip(F,k))continue;const S=SIDE[k],P=i=>p[i],near=k===ks,sd=400+k*40;
+    const jawP=lerp(P(S.jaw),P(S.jaw2),.45),cornerOut=add(P(S.corner),mul(nrm(sub(P(S.corner),P(13))),.1*fs)),eyeIn=add(P(S.e[1]),mul(nrm(sub(P(S.e[1]),P(S.e[0]))),.06*fs));
+    const nb=add(p[152],mul(Df,1.9*fs)),neckP=lerp(P(S.jaw),nb,.4);
+    if(neck){const ca=vessel([jawP,add(neckP,mul(Df,.2*fs)),add(lerp(P(S.jaw),nb,.75),mul(Df,.6*fs))],.035*fs,.04*fs,ART,{seed:sd});
+      vessel([add(P(S.jaw),mul(nrm(sub(P(S.ear),P(S.jaw))),.15*fs)),add(neckP,mul(nrm(sub(P(S.ear),P(S.jaw))),.15*fs)),add(lerp(P(S.jaw),nb,.75),add(mul(Df,.6*fs),mul(nrm(sub(P(S.ear),P(S.jaw))),.12*fs)))],.045*fs,.05*fs,VEN,{seed:sd+1});
+      vessel([add(lerp(P(S.ear),P(S.jaw),.6),mul(Df,.2*fs)),add(lerp(P(S.ear),nb,.5),mul(Df,.3*fs)),lerp(P(S.ear),nb,.95)],.02*fs,.025*fs,VEN,{seed:sd+2,tw:[2,.12*fs,sd+3]})}
+    vessel([jawP,lerp(lerp(P(S.jaw2),P(S.corner),.45),P(S.ear),.08),cornerOut,lerp(P(S.ala),P(S.ear),.1),lerp(P(S.ala),P(S.e[1]),.55),eyeIn],.03*fs,.014*fs,ART,{seed:sd+4,wob:1.1,tw:[3,.12*fs,sd+5]});
+    vessel([add(eyeIn,mul(Df,.04*fs)),lerp(P(S.ala),P(S.cheek),.4),lerp(P(S.corner),P(S.ear),.32),lerp(P(S.jaw),P(S.ear),.22)],.022*fs,.035*fs,VEN,{seed:sd+6,tw:[2,.1*fs,sd+7]});
+    vessel(S.lu.map(i=>add(P(i),mul(Df,-.035*fs))),.014*fs,.01*fs,ART,{seed:sd+8,wob:.4});
+    vessel(S.ll.map(i=>add(P(i),mul(Df,.035*fs))),.014*fs,.01*fs,ART,{seed:sd+9,wob:.4});
+    const pre=add(P(S.ear),mul(Df,-.1*fs)),tq=vessel([pre,lerp(P(S.ear),P(S.temple[0]),.5),P(S.temple[0]),P(S.temple[1]),P(S.temple[2])],.024*fs,.012*fs,ART,{seed:sd+10,wob:1.2,tw:[4,.15*fs,sd+11]});
+    vessel([P(S.temple[0]),lerp(P(S.temple[2]),P(S.top[2]),.5),P(S.top[2])],.012*fs,.008*fs,ART,{seed:sd+12,wob:1.2});
+    comit(tq,.03*fs,.012*fs,sd+13);
+    vessel([P(S.brow[2]),lerp(P(S.brow[2]),P(S.top[2]),.55),P(S.top[2])],.01*fs,.006*fs,ART,{seed:sd+14,tw:[2,.08*fs,sd+15]});
+    vessel([add(P(S.brow[2]),mul(A,.03*fs)),lerp(P(S.brow[3]),P(S.top[3]),.55),P(S.top[3])],.011*fs,.008*fs,VEN,{seed:sd+16});
+    vessel([P(S.brow[0]),lerp(P(S.brow[0]),P(S.top[1]),.5),P(S.top[1])],.009*fs,.006*fs,ART,{seed:sd+17});
+    vessel([P(S.uo),lerp(P(S.uo),P(S.ala),.55)],.01*fs,.007*fs,ART,{seed:sd+18});
+    vessel([P(S.ear),lerp(P(S.ear),P(S.cheek),.85)],.01*fs,.006*fs,ART,{seed:sd+19});
+    vessel([lerp(P(S.chin),P(S.chin2),.5),lerp(P(S.llip),p[17],.5)],.008*fs,.006*fs,ART,{seed:sd+20});
+    if(near){lab('עורק הפנים',cornerOut);lab('וריד הפנים',lerp(P(S.corner),P(S.ear),.32));lab('עורק הרקה השטחי',P(S.temple[1]));lab('עורקי השפתיים',P(S.lu[2]));lab('עורק מעל הארובה',lerp(P(S.brow[2]),P(S.top[2]),.55));if(neck){lab('עורק התרדמה',neckP);lab('וריד הצוואר',add(neckP,mul(nrm(sub(P(S.ear),P(S.jaw))),.15*fs)))}}
+  }
+}
+
+/* =================== BODY =================== */
+function bodyFrame(P,front,vis){
+  const sw=len(sub(P[11],P[12])),hp=len(sub(P[23],P[24]))*1.55,sv=vis?Math.min(vis[11],vis[12]):1,BS=sv>.5||!hp?sw:hp;
+  const T=(u,v)=>{const t=(u+1)/2;return lerp(lerp(P[12],P[11],t),lerp(P[24],P[23],t),v)};
+  const C=T(0,.5),upB=nrm(sub(T(0,0),T(0,1)));
+  const limb=(a,b)=>{const A=P[a],B=P[b],d=nrm(sub(B,A));let o=perp(d);if(o.x*(A.x-C.x)+o.y*(A.y-C.y)<0)o=mul(o,-1);return {A,B,d,o,at:(t,s)=>add(lerp(A,B,t),mul(o,s*BS))}};
+  const earW=len(sub(P[7],P[8]))||BS*.36,hw=Math.max(earW,BS*.3);
+  const headC=add(mid(P[7],P[8]),mul(upB,hw*.2));
+  const mouth=mid(P[9],P[10]),chin=add(mouth,mul(sub(mouth,P[0]),1.1));
+  return {P,vis,F:null,BS,T,C,upB,front,hw,headC,chin,mouth,arm:[limb(11,13),limb(12,14)],fore:[limb(13,15),limb(14,16)],thigh:[limb(23,25),limb(24,26)],shin:[limb(25,27),limb(26,28)],
+    hand:s=>{const w=P[s?16:15],X=q=>add(w,mul(sub(q,w),1.9));return {w,ix:X(P[s?20:19]),pk:X(P[s?18:17]),th:X(P[s?22:21])}},foot:s=>{const an=P[s?28:27];return {an,hl:add(an,mul(sub(P[s?30:29],an),1.3)),ft:add(an,mul(sub(P[s?32:31],an),1.3))}}};
+}
+const RW=[.42,.55,.63,.68,.7,.71,.71,.7,.68,.64];
+const SKULL=[[0,.92],[.22,.89],[.38,.8],[.47,.62],[.5,.42],[.47,.22],[.43,.1],[.48,0],[.46,-.08],[.4,-.12],[.38,-.2],[.4,-.36],[.37,-.47],[.28,-.56],[.15,-.63],[0,-.66]];
+const SKULL_B=[[0,.92],[.22,.89],[.38,.8],[.47,.62],[.5,.42],[.48,.2],[.45,0],[.4,-.14],[.28,-.28],[.12,-.34],[0,-.35]];
+function bodyBones(b){
+  const {P,BS,T,upB,front,hw}=b,rv=V(-upB.y,upB.x),r=Math.atan2(rv.y,rv.x);
+  const O=mid(P[7],P[8]),H=(x,y)=>add(O,add(mul(rv,x*hw),mul(upB,y*hw)));
+  const fa=front?.6:1;
+  // scapulae (behind the ribs from the front)
+  ctx.globalAlpha*=front?.4:1;
+  for(const sg of [1,-1]){const m=(u,v)=>T(sg*u,v);
+    smoothFill([m(.22,0),m(.45,-.03),m(.62,-.01),m(.84,.05),m(.88,.12),m(.7,.28),m(.43,.48),m(.3,.3),m(.24,.12)],boneGrad(m(.5,.18),.4*BS));
+    boneStroke([m(.24,.12),m(.5,.08),m(.75,.03),m(.95,-.02)],.03*BS);}
+  ctx.globalAlpha/=front?.4:1;
+  // spine
+  const skullBase=H(0,-.3),drawV=(a,c,n,w,kind)=>{for(let i=0;i<n;i++){const t=(i+.5)/n,pt=lerp(a,c,t),h=len(sub(c,a))/n*.72,ww=w*BS*(1+t*.25);
+    ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(r);
+    const tp=kind==='L'?1.35:kind==='T'?1.05:.9;ctx.fillStyle='#d9c9a3';ctx.strokeStyle='rgba(70,52,30,.85)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.rect(-ww*tp,-h*.18,ww*tp*2,h*.36);ctx.fill();ctx.stroke();
+    const g=ctx.createLinearGradient(-ww/2,0,ww/2,0);g.addColorStop(0,'#c4b089');g.addColorStop(.5,'#f6efdc');g.addColorStop(1,'#c4b089');ctx.fillStyle=g;
+    ctx.beginPath();const rr=h*.3,x0=-ww/2,y0=-h/2;ctx.moveTo(x0+rr,y0);ctx.lineTo(x0+ww-rr,y0);ctx.quadraticCurveTo(x0+ww,y0,x0+ww,y0+rr);ctx.lineTo(x0+ww,y0+h-rr);ctx.quadraticCurveTo(x0+ww,y0+h,x0+ww-rr,y0+h);ctx.lineTo(x0+rr,y0+h);ctx.quadraticCurveTo(x0,y0+h,x0,y0+h-rr);ctx.lineTo(x0,y0+rr);ctx.quadraticCurveTo(x0,y0,x0+rr,y0);ctx.closePath();ctx.fill();ctx.stroke();
+    if(!front){ctx.fillStyle='#efe6cf';ctx.beginPath();ctx.moveTo(-ww*.18,-h*.2);ctx.lineTo(ww*.18,-h*.2);ctx.lineTo(0,h*.75);ctx.closePath();ctx.fill();ctx.stroke()}
+    ctx.restore()}};
+  ctx.globalAlpha*=fa;drawV(skullBase,T(0,-.02),7,.05,'C');drawV(T(0,0),T(0,.62),12,.06,'T');drawV(T(0,.64),T(0,.94),5,.085,'L');ctx.globalAlpha/=fa;
+  // pelvis: ilium wings, acetabulum, pubis/ischium rings around the obturator foramen, sacrum
+  for(const sg of [1,-1]){const m=(u,v)=>T(sg*u,v),ob=m(.5,1.13);
+    const ring=[m(.9,1.03),m(.86,1.15),m(.78,1.23),m(.6,1.255),m(.35,1.225),m(.08,1.19),m(.07,1.1),m(.3,1.065),m(.6,1.04)];
+    ctx.fillStyle='rgba(30,22,14,.35)';ctx.beginPath();ctx.ellipse(ob.x,ob.y,.17*BS,.07*BS,r+sg*.35,0,Math.PI*2);ctx.fill();
+    boneStroke([...ring,ring[0]],.05*BS);
+    const wg=ctx.createRadialGradient(m(.6,.85).x,m(.6,.85).y,.02*BS,m(.6,.85).x,m(.6,.85).y,.45*BS);wg.addColorStop(0,'#fbf6e8');wg.addColorStop(.6,'#e6d8b6');wg.addColorStop(1,'#c2ad83');
+    smoothFill([m(.15,.86),m(.3,.76),m(.6,.715),m(.88,.765),m(1.03,.86),m(1.02,.93),m(.98,.96),m(.9,1.02),m(.7,1.0),m(.45,.97),m(.22,.95)],wg);
+    boneStroke([m(.2,.94),m(.45,.965),m(.72,.995)],.012*BS,'#d9c9a3');
+    const hc=m(1,1);ctx.strokeStyle='rgba(70,52,30,.9)';ctx.lineWidth=.045*BS+2.4;ctx.beginPath();ctx.arc(hc.x,hc.y,.085*BS,Math.atan2(upB.y,upB.x)-1.7,Math.atan2(upB.y,upB.x)+1.7);ctx.stroke();
+    ctx.strokeStyle='#ece2c8';ctx.lineWidth=.045*BS;ctx.stroke();}
+  smoothFill([T(-.17,.86),T(.17,.86),T(.14,.97),T(.07,1.1),T(0,1.16),T(-.07,1.1),T(-.14,.97)],boneGrad(T(0,.93),.2*BS));
+  ctx.fillStyle='rgba(60,45,25,.55)';for(let i=0;i<4;i++)for(const sg of [1,-1]){const c=T(sg*.075,.9+i*.05);ctx.beginPath();ctx.arc(c.x,c.y,.012*BS,0,Math.PI*2);ctx.fill()}
+  boneStroke([T(0,1.15),T(0,1.2)],.02*BS);
+  // ribs + costal cartilage
+  for(let i=0;i<10;i++){const va=.1+i*.052;
+    for(const sg of [1,-1]){const m=(u,v)=>T(sg*u,v),Lp=m(RW[i],va-.04);
+      ctx.globalAlpha*=front?.5:1;boneStroke([Lp,m(RW[i]*.75,va-.12),m(.06,va-.12)],.02*BS);ctx.globalAlpha/=front?.5:1;
+      if(front){boneStroke([m(.2+i*.015,va),m(RW[i]*.85,va-.02),Lp],.024*BS);
+        boneStroke(i<7?[m(.04,.07+i*.055),m(.2+i*.015,va)]:[m(.2+i*.015,va),m(.32,.52)],.016*BS,'#bcd2da')}}}
+  for(const sg of [1,-1]){const m=(u,v)=>T(sg*u,v);ctx.globalAlpha*=front?.5:1;boneStroke([m(.6,.56),m(.5,.52),m(.12,.5)],.017*BS);boneStroke([m(.48,.6),m(.12,.57)],.015*BS);ctx.globalAlpha/=front?.5:1}
+  // sternum + clavicles
+  if(front)smoothFill([T(-.085,.035),T(.085,.035),T(.06,.15),T(.05,.17),T(.055,.4),T(.03,.44),T(0,.49),T(-.03,.44),T(-.055,.4),T(-.05,.17),T(-.06,.15)],boneGrad(T(0,.2),.25*BS));
+  for(const sg of [1,-1]){const a=T(sg*.07,.035),c=T(sg*.93,-.01);let n=perp(nrm(sub(c,a)));if(n.x*upB.x+n.y*upB.y<0)n=mul(n,-1);
+    lbone(a,c,[[-.04,.012,-.012],[0,.026,-.022],[.3,.032,.0],[.55,.012,-.014],[.8,.004,-.026],[1,.024,-.032],[1.04,.01,-.016]],n,BS)}
+  // limbs
+  for(let s=0;s<2;s++){
+    const ar=b.arm[s],fo=b.fore[s],th=b.thigh[s],sh=b.shin[s],h=b.hand(s),f=b.foot(s);
+    lbone(ar.A,ar.B,[[-.07,.01,-.03],[-.04,.05,-.05],[0,.065,-.055],[.06,.06,-.035],[.12,.035,-.022],[.35,.025,-.02],[.65,.023,-.021],[.86,.04,-.04],[.95,.062,-.06],[1.0,.04,-.04],[1.03,.015,-.02]],ar.o,BS);
+    lbone(fo.A,fo.B,[[-.09,-.005,-.04],[-.03,0,-.05],[.05,-.006,-.042],[.2,-.012,-.034],[.6,-.016,-.031],[.93,-.02,-.04],[1,-.024,-.046],[1.03,-.03,-.04]],fo.o,BS);
+    lbone(fo.A,fo.B,[[-.01,.045,.015],[.03,.05,.012],[.1,.04,.02],[.5,.045,.012],[.85,.058,.008],[.97,.072,-.002],[1.02,.062,.01]],fo.o,BS);
+    for(const k of [0,.33,.66,1]){const tip=lerp(h.ix,h.pk,k),d=sub(tip,h.w),n=perp(nrm(d)),a1=lerp(h.w,tip,.18),b1=lerp(h.w,tip,.7),a2=lerp(h.w,tip,.76),b2=add(tip,mul(d,.35));
+      lbone(a1,b1,sym(.019,SH_LONG),n,BS);lbone(a2,b2,sym(.015,SH_LONG),n,BS)}
+    {const n=perp(nrm(sub(h.th,h.w)));lbone(lerp(h.w,h.th,.25),h.th,sym(.019,SH_LONG),n,BS)}
+    oval(lerp(h.w,mid(h.ix,h.pk),.1),.06*BS,.034*BS,Math.atan2(fo.o.y,fo.o.x));
+    lbone(th.A,th.B,[[-.065,.01,-.03],[-.04,.03,-.05],[0,.03,-.058],[.02,.09,-.05],[.05,.11,-.03],[.09,.1,0],[.13,.08,.01],[.2,.07,.02],[.5,.06,.015],[.8,.058,0],[.9,.065,-.05],[.96,.07,-.06],[1,.06,-.055],[1.03,.03,-.03]],th.o,BS);
+    lbone(sh.A,sh.B,[[.02,.06,.035],[.05,.066,.038],[.1,.056,.04],[.5,.055,.043],[.9,.06,.045],[.98,.072,.045],[1.03,.062,.05]],sh.o,BS);
+    lbone(sh.A,sh.B,[[-.03,.03,-.05],[0,.048,-.068],[.05,.042,-.062],[.12,.03,-.036],[.5,.016,-.03],[.85,.015,-.034],[.97,.02,-.058],[1.0,.02,-.05],[1.025,.012,-.02]],sh.o,BS);
+    const pc=lerp(th.B,th.A,.04),pr=Math.atan2(th.o.y,th.o.x);oval(pc,.042*BS,.05*BS,pr);
+    const fd=perp(nrm(sub(f.ft,f.an)));oval(lerp(f.hl,f.an,.4),.055*BS,.04*BS,Math.atan2(fd.y,fd.x));
+    for(const k of [-1,-.5,0,.5,1]){const sd=mul(fd,k*.065*BS),a=add(lerp(f.an,f.ft,.3),mul(sd,.6)),c=add(f.ft,sd);lbone(a,c,sym(.017,SH_LONG),perp(nrm(sub(c,a))),BS)}
+  }
+  drawSkull(b);
+  const s0=b.arm[0],t0=b.thigh[0],sh0=b.shin[0];
+  lab('גולגולת',H(.3,.6));lab('עצם הבריח',T(.5,.0));lab(front?'צלעות':'עצם השכמה',front?T(.55,.32):T(.5,.25));lab('עמוד השדרה',T(0,.78));lab('אגן',T(.75,.8));
+  lab('עצם הזרוע',s0.at(.5,.02));lab('עצם הירך',t0.at(.45,.04));lab('פיקת הברך',t0.B);lab('שוקה',sh0.at(.5,-.02));lab('שוקית',sh0.at(.6,.05));
+  if(front)lab('עצם החזה',T(0,.3));
+}
+function bodyMuscles(b){
+  const {P,BS,T,front}=b,tw=.012*BS;
+  if(!front){
+    sheet([T(0,-.42),T(.18,-.22),T(.92,-.02),T(.08,.32),T(0,.64),T(-.08,.32),T(-.92,-.02),T(-.18,-.22)],[T(0,-.4),T(0,.62)],[T(-.9,-.02),T(-.1,.3)],16);
+    sheet([T(0,-.42),T(.18,-.22),T(.92,-.02),T(.08,.32),T(0,.64)],[T(0,-.4),T(0,.62)],[T(.9,-.02),T(.1,.3)],16);
+  }
+  for(let s=0;s<2;s++){
+    const sg=s?-1:1,m=(u,v)=>T(sg*u,v),ar=b.arm[s],fo=b.fore[s],th=b.thigh[s],sh=b.shin[s],h=b.hand(s),f=b.foot(s);
+    if(front){
+      ctx.globalAlpha*=.85;sheet([m(.2,-.17),m(.6,-.07),m(.9,-.02),m(.62,.01),m(.3,-.03)],[m(.2,-.17),m(.3,-.03)],[m(.9,-.03),m(.62,.01)],8);ctx.globalAlpha/=.85;
+      belly(lerp(P[s?8:7],m(.05,.03),.12),m(.06,.03),.03*BS,4);
+      if(s===0&&!b.F)drawTongue(P[9],P[10],add(b.mouth,mul(b.upB,b.hw*.03)),sub(b.mouth,mul(b.upB,b.hw*.03)),b.chin,P[7],P[8]);
+      fan(ar.at(.2,0),[m(.6,0),m(.3,.02),m(.06,.06),m(.05,.2),m(.07,.33),m(.2,.41),m(.4,.38)],22);
+      for(let k=0;k<4;k++)belly(m(.6,.3+k*.065),m(.75,.2+k*.06),.022*BS,3);
+      for(let j=0;j<4;j++){const va=.5+j*.155,vb=va+.135,Q=quad([m(.025,va),m(.2,va),m(.18,vb),m(.025,vb)]);ctx.fillStyle=grad(m(.1,va),m(.1,vb),'#a8301f','#dc5038','#a8301f');ctx.fill(Q);ctx.strokeStyle='rgba(70,8,4,.4)';ctx.lineWidth=1;
+        for(let k=1;k<5;k++){const a=lerp(m(.025,va),m(.2,va),k/5),c=lerp(m(.025,vb),m(.18,vb),k/5);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);ctx.stroke()}ctx.strokeStyle='rgba(240,230,210,.7)';ctx.lineWidth=2;ctx.stroke(Q)}
+      sheet([m(.72,.45),m(.99,.86),m(.42,1.02),m(.22,.95),m(.22,.55)],[m(.72,.45),m(.99,.86)],[m(.22,.55),m(.3,1.0)],14);
+      tendon([m(1.0,.9),m(.5,1.05),m(.08,1.15)],tw*.7,.8);
+      belly(m(.95,.92),th.at(.2,.05),.03*BS,4);
+      tendon([th.at(.2,.06),th.at(.6,.075),th.at(.95,.06),sh.at(.06,.04)],.016*BS,.85);
+      belly(th.at(.15,.05),th.at(.88,.045),.05*BS,6);belly(th.at(.06,0),th.at(.85,0),.05*BS,6);belly(th.at(.5,-.045),th.at(.93,-.02),.04*BS,5);
+      belly(m(.25,1.12),th.at(.6,-.055),.045*BS,5);
+      belly(m(1.0,.92),th.at(.5,-.02),.02*BS,3);belly(th.at(.5,-.02),sh.at(.08,-.04),.02*BS,3);
+      tendon([th.at(.85,0),lerp(th.B,th.A,.03),sh.at(.13,0)],.024*BS);
+      belly(sh.at(.1,.025),sh.at(.72,.015),.028*BS,4);tendon([sh.at(.7,.015),sh.at(.98,-.01),lerp(f.an,f.ft,.45)],.009*BS);
+      belly(sh.at(.04,-.045),sh.at(.5,-.035),.03*BS,4);
+      const fd=perp(nrm(sub(f.ft,f.an)));for(const k of [-1,-.4,.2,.8])tendon([sh.at(.85,.02),add(lerp(f.an,f.ft,.3),mul(fd,k*.02*BS)),add(f.ft,mul(fd,k*.05*BS))],.005*BS);
+      belly(ar.at(.18,-.01),ar.at(.86,0),.042*BS,6);tendon([ar.at(.86,0),fo.at(.12,.01)],tw);
+      tendon([m(.86,0),ar.at(.2,-.005)],tw*.8,.9);
+      sheath(quad([ar.at(.86,-.005),ar.at(.92,-.035),fo.at(.2,-.05),fo.at(.12,-.02)]),'rgba(238,230,212,.45)');
+      {const ap=quad([m(.21,.5),m(.04,.48),m(.04,1.13),m(.24,1.0)]);ctx.save();ctx.clip(ap);ctx.fillStyle='rgba(238,230,212,.22)';ctx.fill(ap);ctx.strokeStyle='rgba(250,245,232,.35)';ctx.lineWidth=1;for(let k=0;k<10;k++){const a=m(.24,.5+k*.06),c=m(0,.62+k*.06);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);ctx.stroke()}ctx.restore();tendon([m(.21,.5),m(.23,.75),m(.25,1.0)],tw*.5,.7)}
+      belly(m(.12,1.15),th.at(.85,-.065),.015*BS,3);
+      tendon([th.at(.85,-.065),sh.at(.06,-.06),sh.at(.13,-.035)],tw*.6);tendon([th.at(.9,-.05),sh.at(.07,-.05),sh.at(.14,-.03)],tw*.6);
+      for(const k of [1,-1])sheath(quad([lerp(th.B,th.A,.07),add(lerp(th.B,th.A,.04),mul(th.o,k*.05*BS)),add(sh.at(.08,0),mul(sh.o,k*.04*BS)),sh.at(.1,0)]),'rgba(238,230,212,.3)');
+      belly(sh.at(.06,.05),sh.at(.6,.045),.02*BS,3);tendon([sh.at(.6,.045),sh.at(.97,.058),lerp(f.hl,f.ft,.5)],tw*.6);
+      tendon([sh.at(.7,-.035),sh.at(.98,-.058),lerp(f.an,f.ft,.35)],tw*.5,.8);
+      {let fd2=perp(nrm(sub(f.ft,f.an)));if(fd2.x*(b.C.x-f.ft.x)+fd2.y*(b.C.y-f.ft.y)<0)fd2=mul(fd2,-1);tendon([sh.at(.75,0),lerp(f.an,f.ft,.25),add(f.ft,mul(fd2,.05*BS))],tw*.6)}
+      for(const v of [.86,.95]){const a=sh.at(v,.06),c=sh.at(v,-.06);ctx.strokeStyle='rgba(236,226,206,.45)';ctx.lineWidth=.03*BS;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);ctx.stroke()}
+    }else{
+      belly(m(.25,.25),m(.8,.08),.07*BS,6);belly(m(.45,.42),ar.at(.2,-.02),.04*BS,4);
+      fan(ar.at(.15,-.02),[m(.75,.4),m(.08,.5),m(.08,.95),m(.8,.9)],20);
+      belly(m(.1,.35),m(.12,1.0),.05*BS,5);
+      belly(ar.at(.12,0),ar.at(.82,0),.048*BS,6);tendon([ar.at(.8,0),ar.B],.02*BS);
+      belly(m(.15,.92),th.at(.22,.03),.13*BS,9);belly(m(.92,.84),m(.95,1.0),.07*BS,5);
+      belly(m(.6,1.15),th.at(.9,.04),.045*BS,5);belly(m(.4,1.17),th.at(.9,-.04),.045*BS,5);
+      tendon([th.at(.88,.04),sh.at(.05,.05)],tw);tendon([th.at(.88,-.04),sh.at(.08,-.05)],tw);
+      belly(sh.at(.03,.035),sh.at(.5,.015),.04*BS,5);belly(sh.at(.03,-.035),sh.at(.52,-.015),.042*BS,5);
+      tendon([sh.at(.5,0),sh.at(.9,0),f.hl],.02*BS);
+      tendon([th.at(.88,-.055),sh.at(.06,-.06),sh.at(.12,-.04)],tw*.7);
+      belly(sh.at(.06,.05),sh.at(.6,.045),.02*BS,3);tendon([sh.at(.6,.05),sh.at(.97,.06),lerp(f.hl,f.ft,.5)],tw*.6);
+      tendon([sh.at(.1,.02),sh.at(.6,.005)],tw*.3,.8);
+    }
+    belly(m(.7,-.02),ar.at(.42,.015),.085*BS,7);
+    belly(fo.at(.02,.035),fo.at(.62,.04),.038*BS,5);belly(fo.at(.05,-.03),fo.at(.6,-.025),.042*BS,5);
+    for(const k of [-.03,-.01,.01,.03])tendon([fo.at(.55,k),fo.at(1,k*.6),lerp(h.w,lerp(h.ix,h.pk,(k+.03)/.06),.6)],.006*BS);
+  }
+  if(b.F&&front)faceMuscles(b.F,false);
+  if(!front){sheath(quad([T(0,.55),T(.38,.85),T(.12,1.08),T(-.12,1.08),T(-.38,.85)]),'rgba(238,230,212,.38)');sheath(quad([T(0,-.15),T(.1,-.03),T(0,.1),T(-.1,-.03)]),'rgba(238,230,212,.55)');lab('פאסיה תורקולומברית',T(.25,.92));lab('גידי הפרונאוס',b.shin[0].at(.8,.06))}
+  if(front){tendon([T(0,.44),T(0,1.15)],.012*BS);lab('אפונאורוזיס דו-ראשי',b.fore[0].at(.12,-.04));lab('פס אנסרינוס',b.shin[0].at(.1,-.055));lab('רטינקולום הקרסול',b.shin[0].at(.9,0));lab('גידי הפרונאוס',b.shin[0].at(.8,.06));lab('קו חצי-ירחי',T(.22,.8));
+    lab('שריר החזה הגדול',T(.3,.2));lab('דלתא',b.arm[0].at(.2,.04));lab('דו-ראשי',b.arm[0].at(.55,0));lab('שריר הבטן הישר',T(.11,.66));
+    lab('אלכסוני חיצוני',T(.55,.75));lab('ארבע-ראשי',b.thigh[0].at(.45,.02));lab('סרטוריוס',b.thigh[0].at(.35,-.02));lab('גיד הפיקה',b.shin[0].at(.08,0));
+    lab('שוקתי קדמי',b.shin[0].at(.4,.02));lab('רצועה איליוטיביאלית',b.thigh[0].at(.7,.075));lab('שריר צוואר (SCM)',T(.08,-.25));}
+  else{lab('טרפז',T(.3,.12));lab('רחב הגב',T(.45,.62));lab('זוקפי הגו',T(.11,.8));lab('תלת-ראשי',b.arm[0].at(.5,0));
+    lab('שריר העכוז הגדול',T(.4,1.05));lab('המסטרינג',b.thigh[0].at(.6,0));lab('תאומים (שוק)',b.shin[0].at(.25,.02));lab('גיד אכילס',b.shin[0].at(.8,0));}
+}
+function bodyVessels(b){
+  const {P,BS,T,front,headC,hw,chin,upB}=b,A=(pts,w0,w1,o)=>vessel(pts,w0*BS,w1*BS,ART,o),Vn=(pts,w0,w1,o)=>vessel(pts,w0*BS,w1*BS,VEN,o);
+  // heart
+  {const c=T(.12,.36),Q=new Path2D(),r=.085*BS,d=nrm(sub(T(.25,.48),T(.02,.26))),n=perp(d),tip=add(c,mul(d,r*1.7)),top=sub(c,mul(d,r*.7));
+    Q.moveTo(tip.x,tip.y);const c1=add(add(c,mul(n,r*1.5)),mul(d,-r*.2)),c2=sub(sub(c,mul(n,r*1.3)),mul(d,r*.2));Q.quadraticCurveTo(c1.x,c1.y,add(top,mul(n,r*.6)).x,add(top,mul(n,r*.6)).y);Q.quadraticCurveTo(top.x,top.y-r*.2,sub(top,mul(n,r*.5)).x,sub(top,mul(n,r*.5)).y);Q.quadraticCurveTo(c2.x,c2.y,tip.x,tip.y);
+    ctx.fillStyle=grad(add(c,mul(n,r)),sub(c,mul(n,r)),'#6d1210','#c42d28','#5a0e0c');ctx.fill(Q);ctx.strokeStyle='rgba(40,4,3,.8)';ctx.lineWidth=1.5;ctx.stroke(Q);
+    A([lerp(top,tip,.3),add(lerp(top,tip,.6),mul(n,r*.4)),tip],.008,.004,{seed:91});A([lerp(top,tip,.2),sub(lerp(top,tip,.6),mul(n,r*.5)),lerp(top,tip,.9)],.007,.003,{seed:92})}
+  // great vessels
+  Vn([T(-.05,.42),T(-.05,.6),T(-.05,.88)],.04,.038,{seed:1,wob:0});
+  A([T(.0,.32),T(-.02,.22),T(.02,.155),T(.08,.2),T(.07,.3),T(.05,.6),T(.03,.88)],.045,.035,{seed:2,wob:.2,tw:[4,.12,3]});
+  Vn([T(-.07,.33),T(-.07,.17)],.036,.034,{wob:0});
+  for(let s=0;s<2;s++){
+    const sg=s?-1:1,m=(u,v)=>T(sg*u,v),ar=b.arm[s],fo=b.fore[s],th=b.thigh[s],sh=b.shin[s],h=b.hand(s),f=b.foot(s),ear=P[s?8:7];
+    const jaw=b.F&&front?b.F.p[s?172:397]:front?add(lerp(ear,b.mouth,.3),mul(upB,-hw*.25)):m(.14,-.45),temple=b.F&&front?b.F.p[s?162:389]:add(ear,mul(upB,hw*.55));
+    // neck
+    A([sg>0?T(.03,.165):T(-.06,.08),m(.09,0),m(.11,-.2),jaw],.02,.015,{seed:10+s});
+    if(!b.F)A([jaw,temple,add(temple,mul(upB,hw*.3))],.009,.006,{seed:12+s,tw:[3,.06,13+s]});
+    if(front&&!b.F)A([jaw,lerp(jaw,chin,.55),lerp(P[s?10:9],P[s?5:2],.4)],.008,.005,{seed:14+s,tw:[2,.05,15+s]});
+    Vn([m(.12,.05),m(.15,-.2),add(jaw,mul(perp(upB),sg*-.02*BS))],.024,.018,{seed:16+s});
+    Vn([m(.42,.03),m(.24,-.2),add(ear,mul(upB,-hw*.3))],.011,.009,{seed:18+s});
+    Vn([m(.12,.05),T(-.07,.17)],.03,.032,{wob:0});
+    if(front){const eyeP=b.F?mid(b.F.p[s?33:263],b.F.p[s?133:362]):P[s?5:2],Mm=b.F?b.F.p[168]:mid(P[2],P[5]);
+      const oa=A([jaw,lerp(jaw,Mm,.35),lerp(eyeP,Mm,.35),eyeP],.009,.006,{seed:260+s,tw:[2,.03,261+s]});
+      Vn([add(eyeP,mul(perp(upB),sg*.012*BS)),add(lerp(eyeP,Mm,.4),mul(upB,.015*BS)),add(lerp(jaw,Mm,.4),mul(upB,.02*BS)),add(jaw,mul(perp(upB),sg*-.015*BS))],.008,.009,{seed:262+s});
+      if(s===0)lab('עורק העין',lerp(eyeP,Mm,.35))}
+    // chest wall
+    A([m(.08,.17),m(.08,.46)],.008,.006,{wob:0,alpha:.8});
+    if(front)for(let i=0;i<7;i++){const va=.1+i*.052;A([m(.08,.08+i*.055),m(.2+i*.015,va),m(RW[i]*.9,va-.03)],.005,.003,{seed:20+i*2+s,alpha:.7})}
+    if(front)Vn([m(.6,.32),m(.56,.7),m(.4,1.02)],.009,.008,{seed:30+s,tw:[3,.1,31+s]});
+    // arm
+    const brq=A([m(.08,.17),m(.35,.03),m(.72,.08),ar.at(.15,-.03),ar.at(.5,-.035),ar.at(.95,-.01),fo.at(.08,0)],.022,.014,{seed:40+s,tw:[3,.08,41+s]});
+    const raq=A([fo.at(.08,0),fo.at(.5,.028),fo.at(.97,.03),lerp(h.w,h.th,.4)],.011,.007,{seed:42+s});
+    const ulq=A([fo.at(.08,0),fo.at(.5,-.03),fo.at(.97,-.028),lerp(h.w,h.pk,.4)],.011,.007,{seed:44+s});
+    const pa=A([lerp(h.w,h.pk,.4),lerp(h.w,mid(h.ix,h.pk),.5),lerp(h.w,h.ix,.42),lerp(h.w,h.th,.4)],.006,.006,{seed:46+s});
+    for(const k of [0,.33,.66,1])A([along(pa,.15+k*.6),lerp(h.ix,h.pk,k)],.004,.003,{seed:47+s+k*3});
+    Vn([m(.72,.1),ar.at(.2,-.05),ar.at(.6,-.05)],.02,.018,{seed:50+s});
+    Vn([lerp(h.w,h.th,.3),fo.at(.9,.045),fo.at(.5,.05),fo.at(.05,.045),ar.at(.6,.05),ar.at(.2,.045),m(.72,.06),m(.6,.06)],.013,.016,{seed:52+s,tw:[4,.07,53+s]});
+    Vn([lerp(h.w,h.pk,.3),fo.at(.9,-.045),fo.at(.5,-.05),fo.at(.1,-.045),ar.at(.85,-.045),ar.at(.5,-.05)],.013,.015,{seed:54+s,tw:[3,.07,55+s]});
+    if(front){Vn([fo.at(.1,.045),mid(fo.at(.04,0),ar.at(.94,0)),ar.at(.9,-.045)],.012,.012,{seed:56+s});Vn([fo.at(.9,0),fo.at(.5,.005),fo.at(.1,.0)],.008,.009,{seed:58+s})}
+    // leg
+    A([T(.03,.88),m(.2,.98),m(.38,1.05)],.03,.027,{seed:60+s,wob:.2,tw:[2,.08,61+s]});
+    A([m(.38,1.05),m(.5,1.1),th.at(.12,-.02),th.at(.5,-.035),th.at(.8,-.04)],.026,.02,{seed:62+s,tw:[3,.08,63+s]});
+    A([th.at(.12,-.02),th.at(.3,.02),th.at(.65,.02)],.014,.008,{seed:64+s,tw:[3,.06,65+s],alpha:.8});
+    A([th.at(.8,-.04),th.at(1,0),sh.at(.15,0)],.019,.017,{seed:66+s,alpha:front?.6:1});
+    const atq=A([sh.at(.15,0),sh.at(.2,.03),sh.at(.6,.02),sh.at(.95,0),lerp(f.an,f.ft,.6)],.012,.008,{seed:68+s,tw:[2,.05,69+s]});
+    A([sh.at(.15,0),sh.at(.6,-.03),sh.at(.97,-.04),lerp(f.hl,f.ft,.3)],.012,.008,{seed:70+s,alpha:front?.6:1});
+    Vn([T(-.05,.88),m(.22,1.0),m(.43,1.08),th.at(.12,-.035),th.at(.5,-.05),th.at(.8,-.05),th.at(1,-.01),sh.at(.15,-.012)],.03,.02,{seed:72+s});
+    Vn([lerp(f.an,f.ft,.15),sh.at(.96,-.05),sh.at(.6,-.055),sh.at(.15,-.06),th.at(.92,-.06),th.at(.5,-.07),th.at(.12,-.055),m(.45,1.1)],.012,.016,{seed:74+s,tw:[6,.08,75+s]});
+    if(!front)Vn([sh.at(.97,.04),sh.at(.6,.012),sh.at(.15,0)],.011,.013,{seed:76+s,tw:[3,.06,77+s]});
+    const fd=perp(nrm(sub(f.ft,f.an)));Vn([add(lerp(f.an,f.ft,.45),mul(fd,-.04*BS)),lerp(f.an,f.ft,.7),add(lerp(f.an,f.ft,.45),mul(fd,.04*BS))],.007,.007,{seed:78+s});
+    comit(brq,.014*BS,.006*BS,100+s);comit(raq,.009*BS,.004*BS,102+s);comit(ulq,.009*BS,.004*BS,104+s);comit(atq,.009*BS,.004*BS,106+s);
+    A([ar.at(.15,-.03),ar.at(.4,0),ar.at(.8,.03),fo.at(.05,.035)],.008,.005,{seed:110+s,alpha:.7});
+    for(let k=0;k<3;k++)Vn([fo.at(.22+k*.22,.045),fo.at(.28+k*.22,0),fo.at(.34+k*.22,-.045)],.006,.006,{seed:112+s*5+k});
+    Vn([lerp(h.w,h.ix,.5),lerp(h.w,mid(h.ix,h.pk),.35),lerp(h.w,h.pk,.5)],.005,.005,{seed:118+s});
+    if(front){
+      if(!b.F){const ey=P[s?5:2];A([add(ey,mul(upB,hw*.12)),add(ey,mul(upB,hw*.5)),add(add(ey,mul(upB,hw*.75)),mul(perp(upB),sg*.02*BS))],.004,.002,{seed:120+s,tw:[2,.03,121+s]});
+      Vn([lerp(P[s?10:9],P[s?5:2],.25),lerp(jaw,chin,.4),jaw,m(.15,-.2)],.008,.008,{seed:122+s});
+      Vn([add(temple,mul(perp(upB),sg*.015*BS)),add(ear,mul(perp(upB),sg*-.01*BS)),add(jaw,mul(upB,-.01*BS))],.006,.006,{seed:124+s});}
+      Vn([m(.04,.03),m(.05,-.2),m(.06,-.38)],.006,.005,{seed:126+s});
+      Vn([m(.11,.17),m(.11,.46)],.007,.006,{wob:0,alpha:.8});
+      for(let i=0;i<7;i++){const va=.1+i*.052;Vn([m(.11,.065+i*.055),m(.2+i*.015,va-.012),m(RW[i]*.9,va-.042)],.004,.003,{seed:130+i*2+s,alpha:.6})}
+      Vn([m(.45,1.1),m(.32,.82),m(.26,.55)],.006,.006,{seed:150+s,tw:[2,.06,151+s]});A([m(.44,1.1),m(.3,.83),m(.24,.58)],.004,.003,{seed:152+s});
+      A([m(.38,1.05),m(.18,.85),m(.12,.6)],.006,.004,{seed:154+s,alpha:.6});
+      const pc=lerp(th.B,th.A,.04),ring=[];for(let i=0;i<=12;i++){const a=i/12*Math.PI*2;ring.push(add(pc,add(mul(th.o,Math.cos(a)*.075*BS),mul(th.d,Math.sin(a)*.085*BS))))}
+      A(ring,.0025,.0025,{seed:160+s,wob:1.4,alpha:.75});for(const [t0,o0] of [[.9,.05],[.9,-.05],[0,.05],[0,-.05]]){const st=t0?th.at(t0,o0):sh.at(.08,o0*.9);A([st,lerp(st,pc,.55)],.0028,.002,{seed:162+s+t0*5+o0*20,alpha:.8})}
+      A([th.at(.12,-.02),th.at(.15,.04),th.at(.3,.065),th.at(.7,.06)],.008,.005,{seed:170+s,tw:[2,.05,171+s],alpha:.8});
+      Vn([th.at(.2,-.03),th.at(.5,0),th.at(.8,.02)],.008,.007,{seed:172+s});
+      const ar2=perp(nrm(sub(f.ft,f.an)));A([lerp(f.an,f.ft,.6),add(lerp(f.an,f.ft,.72),mul(ar2,.03*BS)),add(lerp(f.an,f.ft,.75),mul(ar2,-.03*BS))],.004,.003,{seed:174+s,tw:[3,.03,175+s]});
+      if(s===0)lab('רשת עורקים סביב הברך',add(pc,mul(th.o,.08*BS)));
+    }else{
+      A([sh.at(.2,0),sh.at(.6,.03),sh.at(.95,.04)],.008,.005,{seed:180+s,alpha:.7});
+      A([m(.3,.95),m(.55,.9),m(.72,.86)],.008,.005,{seed:182+s,tw:[3,.06,183+s]});A([m(.32,1.02),m(.48,1.1),m(.55,1.2)],.007,.005,{seed:184+s,tw:[2,.05,185+s]});
+      for(let i=0;i<10;i++){const va=.1+i*.052;A([m(.05,va-.115),m(RW[i]*.75,va-.115),m(RW[i]*.98,va-.05)],.004,.003,{seed:190+i*2+s,alpha:.7});Vn([m(.05,va-.13),m(RW[i]*.75,va-.13),m(RW[i]*.96,va-.065)],.004,.003,{seed:210+i*2+s,alpha:.7})}
+      A([m(.14,-.45),m(.12,-.6),m(.08,-.78)],.006,.004,{seed:230+s,tw:[2,.04,231+s]});
+      Vn([th.at(.8,-.045),th.at(1,-.012),sh.at(.15,-.015)],.014,.013,{seed:232+s});
+      if(s===0){lab('עורקי העכוז',m(.55,.9));lab('עורקים בין-צלעיים',m(.45,.35))}
+    }
+    if(s===0)lab('ורידים מלווים',fo.at(.6,.045));
+  }
+  if(b.F&&front)faceVessels(b.F,false);
+  if(!front){Vn([T(-.035,.92),T(-.04,.5),T(-.05,.22)],.012,.012,{seed:240});Vn([T(.035,.9),T(.04,.55)],.008,.008,{seed:241});lab('וריד אזיגוס',T(-.04,.5))}
+  const a0=b.arm[0],f0=b.fore[0],t0=b.thigh[0],s0=b.shin[0];
+  lab('לב',T(.15,.4));lab('אבי העורקים',T(.06,.55));lab('וריד נבוב תחתון',T(-.06,.7));lab('עורק התרדמה',T(.11,-.15));lab('וריד הצוואר',T(-.16,-.12));
+  lab('וריד צפלי',a0.at(.4,.05));lab('עורק הזרוע',a0.at(.65,-.035));if(front)lab('וריד קוביטלי (לקיחת דם)',mid(f0.at(.04,0),a0.at(.94,0)));
+  lab('עורק הירך',t0.at(.3,-.035));lab('וריד ספנוס גדול',s0.at(.4,-.055));if(!front)lab('וריד ספנוס קטן',s0.at(.5,.012));
+}
+
+/* ---------- labels ---------- */
+function drawLabels(c){
+  lx.font='600 13px Heebo,system-ui,sans-serif';lx.textAlign='center';lx.textBaseline='middle';lx.direction='rtl';
+  const placed=[],lim=barTop-14;
+  for(const [t,pt] of labels){
+    if(pt.x<0||pt.x>W||pt.y<topH||pt.y>lim)continue;
+    const o=add(pt,mul(nrm(sub(pt,c)),38)),tw=lx.measureText(t).width/2+6;
+    o.x=Math.min(W-tw-4,Math.max(tw+4,o.x));o.y=Math.min(lim,Math.max(topH+10,o.y));
+    for(let k=1;k<14&&placed.some(r=>Math.abs(r.x-o.x)<r.w+tw&&Math.abs(r.y-o.y)<19);k++)o.y+=(k%2?-1:1)*k*19;
+    placed.push({x:o.x,y:o.y,w:tw});
+    lx.strokeStyle='rgba(255,255,255,.8)';lx.lineWidth=1;lx.beginPath();lx.moveTo(pt.x,pt.y);lx.lineTo(o.x,o.y);lx.stroke();
+    lx.fillStyle='#fff';lx.beginPath();lx.arc(pt.x,pt.y,2.5,0,Math.PI*2);lx.fill();
+    lx.lineWidth=4;lx.strokeStyle='rgba(0,0,0,.85)';lx.strokeText(t,o.x,o.y);lx.fillText(t,o.x,o.y);
+  }
+  labels.length=0;
+}
+
+/* ---------- demo ---------- */
+function demoHand(t){
+  const s=t/1000,D=Math.min(W,H*.62)*.9,cx=W/2,cy=H*.42,rt=Math.sin(s*.6)*.16,flip=Math.floor(s/7)%2===1,P=[];
+  const put=(i,x,y)=>{P[i]=[x,y]};put(0,0,-.42);put(1,-.14,-.33);
+  const base=[[5,-.13,0,-.1],[9,-.02,.03,0],[13,.08,.01,.08],[17,.17,-.04,.17]],lens=[[.2,.12,.09],[.22,.14,.095],[.21,.13,.09],[.16,.1,.08]];
+  base.forEach(([i,x,y,a],k)=>{put(i,x,y);const c=(Math.sin(s*1.3+k*.7)*.5+.5)*.9;let px=x,py=y;for(let j=0;j<3;j++){const l=lens[k][j]*Math.cos(c*(j+1)*.45);px+=Math.sin(a)*l;py+=Math.cos(a)*l;put(i+j+1,px,py)}});
+  {const c=(Math.sin(s*1.1)*.5+.5)*.6;let px=-.14,py=-.33;[.14,.11,.09].forEach((l0,j)=>{const l=l0*Math.cos(c*(j+1)*.4),aa=-.75+c*.5*j;px+=Math.sin(aa)*l;py+=Math.cos(aa)*l;put(2+j,px,py)})}
+  const cr=Math.cos(rt),sr=Math.sin(rt);
+  return P.map(([x,y])=>{if(flip)x=-x;return V(cx+(x*cr-y*sr)*D,cy-(x*sr+y*cr)*D)});
+}
+function demoBody(t){
+  const s=t/1000,back=Math.floor(s/8)%2===1,U=Math.min(W*.4,(barTop-topH-20)/4.15),cx=W/2,cy=topH+10+1.48*U,a=Math.sin(s*.9)*.25,k=Math.max(0,Math.sin(s*.7))*.15;
+  const pts={0:[0,1.25],1:[.05,1.33],2:[.08,1.33],3:[.11,1.33],4:[-.05,1.33],5:[-.08,1.33],6:[-.11,1.33],7:[.18,1.28],8:[-.18,1.28],9:[.06,1.13],10:[-.06,1.13],11:[.5,.9],12:[-.5,.9]};
+  const arm=(sg,ph)=>{const el=[sg*(.6+.15*Math.sin(s*.9+ph)),.15+.1*Math.sin(s*.9+ph)],wr=[el[0]+sg*(.12+a*.6),el[1]-.62+Math.abs(a)*.2];return [el,wr]};
+  [[1,0],[-1,1.5]].forEach(([sg,ph],i)=>{const [el,wr]=arm(sg,ph);pts[13+i]=el;pts[15+i]=wr;pts[17+i]=[wr[0]+sg*.06,wr[1]-.2];pts[19+i]=[wr[0]-sg*.01,wr[1]-.23];pts[21+i]=[wr[0]-sg*.05,wr[1]-.14]});
+  [[1,0],[-1,1]].forEach(([sg],i)=>{const kk=i?k:0;pts[23+i]=[sg*.27,-.35];pts[25+i]=[sg*(.28+kk*.3),-1.45+kk*.2];pts[27+i]=[sg*.27,-2.45+kk*.3];pts[29+i]=[sg*.27,-2.55+kk*.3];pts[31+i]=[sg*.36,-2.62+kk*.3]});
+  const sw=Math.sin(s*.5)*.06,out=[],vis=[];
+  const world=[];for(let i=0;i<33;i++){let [x,y]=pts[i];if(back)x=-x;x+=sw*(y+2.6)*.15;out.push(V(cx+x*U,cy-y*U));world.push({x:x*.38,y:-y*.38,z:0});vis.push(back&&i<11&&i!==7&&i!==8?0:1)}
+  return {pts:out,vis,back,world};
+}
+
+function demoSelfie(t){
+  const d=demoFace(t,{sc:W*.4/15,cx:W/2,cy:H*.33}),f=d.pts,P=[];for(let i=0;i<33;i++)P.push(V(W/2,H*2));
+  P[0]=f[1];P[2]=mid(f[263],f[362]);P[5]=mid(f[33],f[133]);P[1]=P[2];P[3]=P[2];P[4]=P[5];P[6]=P[5];P[7]=f[454];P[8]=f[234];P[9]=f[291];P[10]=f[61];
+  P[11]=V(W*.95,H*.72);P[12]=V(W*.05,H*.72);P[13]=V(W*1.05,H*1.2);P[14]=V(-W*.05,H*1.2);P[15]=V(W,H*1.6);P[16]=V(0,H*1.6);
+  P[17]=V(W,H*1.7);P[18]=V(0,H*1.7);P[19]=V(W*.98,H*1.72);P[20]=V(W*.02,H*1.72);P[21]=V(W*.96,H*1.65);P[22]=V(W*.04,H*1.65);
+  P[23]=V(W*.75,H*1.5);P[24]=V(W*.25,H*1.5);P[25]=V(W*.76,H*2.3);P[26]=V(W*.24,H*2.3);P[27]=V(W*.76,H*3.1);P[28]=V(W*.24,H*3.1);P[29]=V(W*.76,H*3.15);P[30]=V(W*.24,H*3.15);P[31]=V(W*.8,H*3.2);P[32]=V(W*.2,H*3.2);
+  return {pts:P,face:f,bs:d.bs};
+}
+function demoFace(t,o){
+  const s=t/1000,yaw=Math.sin(s*.4)*.95,jaw=Math.max(0,Math.sin(s*.9))*.32,smile=Math.max(0,Math.sin(s*.55+2))*.9,brow=Math.max(0,Math.sin(s*.7+4)),
+    sc=o?o.sc:Math.min((barTop-topH)/42,W/30),cx=o?o.cx:W/2,cy=o?o.cy:topH+(barTop-topH)*.42;
+  const pts=CANON.map(([x,y,z])=>{
+    if(y>3.6&&Math.abs(x)<6)y+=brow*.5*Math.min(1,(y-3.6));
+    for(const c of [-2.46,2.46]){const dx=x-c,dy=y+4.34,dd=Math.hypot(dx,dy);if(dd<2.6){const f=1-dd/2.6;x+=Math.sign(c)*smile*.5*f;y+=smile*.6*f}}
+    const w=Math.max(0,Math.min(1,(-4.15-y)/.5));
+    if(w>0){const a=jaw*w,py=.5,pz=-3,dy=y-py,dz=z-pz;y=py+dy*Math.cos(a)-dz*Math.sin(a);z=pz+dy*Math.sin(a)+dz*Math.cos(a)}
+    const X=x*Math.cos(yaw)+z*Math.sin(yaw);return V(cx+X*sc,cy-y*sc)});
+  return {pts,bs:{jawOpen:Math.min(1,jaw/.32*.85),mouthSmileLeft:smile,mouthSmileRight:smile,browInnerUp:brow*.8}};
+}
+
+const THREE_URLS=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://unpkg.com/three@0.160.0/build/three.module.js'];
+const gl=$('#gl'),lv=$('#lv'),lx=lv.getContext('2d');
+const vis=(q,th=.5)=>q&&(q.v===undefined||q.v>th);
+let lastWorld=null,demoW=null;
+function orgFrame(b,P){const Sm=mid(P[11],P[12]),Hm=mid(P[23],P[24]);
+  return {p:P,Sm,Hm,sw:len(sub(P[11],P[12])),tl:Math.max(len(sub(Hm,Sm)),len(sub(P[11],P[12]))*.6),hipsOk:!b.vis||(b.vis[23]>.4&&b.vis[24]>.4),hc:mid(P[7],P[8]),headOk:true}}
+/* ================= ORGANS (3D) ================= */
+const LIB=ORGAN_LIB();
+const ORG_N={brain:72,heart:72,lungs:64,liver:60,stomach:60,kidney:56,eye:52};
+const ORG_HE={brain:'מוח',heart:'לב',lungs:'ריאות',liver:'כבד',stomach:'קיבה',kidney:'כליה',eye:'גלגל העין'};
+/* where each organ sits: torso slots are metres from the mid-point between the shoulders
+   (x = the person's left, y = up, z = toward the front); head slots from between the ears */
+const SLOTS=[
+  {o:'lungs',f:'torso',pos:[0,-.125,-.005],s:.14,lab:[['ריאה ימנית',[-.08,-.1,.06]],['ריאה שמאלית',[.085,-.1,.06]]]},
+  {o:'heart',f:'torso',pos:[.025,-.155,.065],s:.062,lab:[['לב',[.025,-.17,.09]]]},
+  {o:'liver',f:'torso',pos:[-.045,-.285,.035],s:.115,lab:[['כבד',[-.08,-.29,.07]]]},
+  {o:'stomach',f:'torso',pos:[.07,-.30,.045],s:.11,lab:[['קיבה',[.09,-.31,.08]]]},
+  {o:'kidney',f:'torso',pos:[.068,-.40,-.055],s:.052,lab:[['כליה',[.075,-.40,-.07]]]},
+  {o:'kidney',f:'torso',pos:[-.068,-.415,-.055],s:.052,flip:1,lab:[['כליה',[-.075,-.415,-.07]]]},
+  {o:'brain',f:'head',pos:[0,.045,-.01],s:.092,lab:[['מוח',[0,.08,0]]]},
+  {o:'eye',f:'eyeR',pos:[0,0,-.012],s:.015,lab:[['גלגל העין',[0,0,0]]]},
+  {o:'eye',f:'eyeL',pos:[0,0,-.012],s:.015,flip:1,lab:[]}
+];
+let T3=null,t3Loading=false,t3Fail=false,renderer=null,scene=null,camera=null,material=null;
+const meshes=new Map(),pending=[],objs=[];let worker=null,workerOk=true,building='',heldObj=null;
+function makeWorker(){
+  try{
+    const src=ORGAN_LIB.toString()+';const L=ORGAN_LIB();onmessage=e=>{const m=L.build(e.data.name,false,e.data.n);postMessage(m,[m.pos.buffer,m.nor.buffer,m.c1.buffer,m.c2.buffer,m.idx.buffer])};';
+    const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    w.onmessage=e=>done(e.data);
+    w.onerror=()=>{workerOk=false;worker=null;const k=building;building='';if(k){pending.unshift(k);pump()}};
+    return w;
+  }catch(e){workerOk=false;return null}
+}
+function want(n,first){if(meshes.has(n)||building===n)return;const i=pending.indexOf(n);if(i>=0){if(first){pending.splice(i,1);pending.unshift(n)}}else first?pending.unshift(n):pending.push(n);pump()}
+function pump(){
+  if(building||!pending.length)return;
+  const n=pending.shift();building=n;
+  if(workerOk&&!worker)worker=makeWorker();
+  if(worker)worker.postMessage({name:n,n:ORG_N[n]});
+  else setTimeout(()=>done(LIB.build(n,false,ORG_N[n])),30);
+}
+function done(m){
+  building='';for(let i=0;i<m.c1.length;i++)m.c1[i]=Math.pow(m.c1[i],2.2);
+  meshes.set(m.name,m);
+  if(T3)for(const ob of objs)if(ob.slot.o===m.name&&!ob.mesh)attach(ob);
+  pump();
+}
+function geom(name){
+  const m=meshes.get(name);if(!m)return null;if(m.geo)return m.geo;
+  const g=new T3.BufferGeometry();
+  g.setAttribute('position',new T3.BufferAttribute(m.pos,3));g.setAttribute('normal',new T3.BufferAttribute(m.nor,3));
+  g.setAttribute('color',new T3.BufferAttribute(m.c1,3));g.setIndex(new T3.BufferAttribute(m.idx,1));
+  m.geo=g;return g;
+}
+function attach(ob){const g=geom(ob.slot.o);if(!g)return;ob.mesh=new T3.Mesh(g,material);ob.mesh.matrixAutoUpdate=false;ob.mesh.visible=false;scene.add(ob.mesh)}
+async function loadThree(){
+  if(T3||t3Loading||t3Fail)return;t3Loading=true;
+  for(const u of THREE_URLS){try{T3=await import(u);break}catch(e){}}
+  t3Loading=false;
+  if(!T3){t3Fail=true;return}
+  try{renderer=new T3.WebGLRenderer({canvas:gl,alpha:true,antialias:true});renderer.outputColorSpace=T3.SRGBColorSpace;renderer.setClearColor(0x000000,0)}
+  catch(e){T3=null;t3Fail=true;return}
+  scene=new T3.Scene();camera=new T3.OrthographicCamera(0,1,0,-1,-20000,20000);
+  scene.add(new T3.HemisphereLight(0xfff3e8,0x2a2230,1.2));
+  const key=new T3.DirectionalLight(0xffffff,1.9);key.position.set(.4,.7,1);scene.add(key);
+  const rim=new T3.DirectionalLight(0xa8bcff,.7);rim.position.set(-.6,-.2,-1);scene.add(rim);
+  material=new T3.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:0,side:T3.DoubleSide});
+  for(const slot of SLOTS){const ob={slot,mesh:null};objs.push(ob);attach(ob)}
+}
+for(const n of ['heart','lungs','brain','liver','stomach','kidney','eye'])want(n);
+/* 3D helpers on plain arrays */
+const v3=(a,b,c)=>[a,b,c],vs=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],vm=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+const vx=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],vl=a=>Math.hypot(a[0],a[1],a[2]),vn=a=>{const l=vl(a)||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const vk=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],vneg=a=>[-a[0],-a[1],-a[2]],vlerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+/* basis from world landmarks, in screen-like axes (x right, y up, z toward the camera) */
+function basis(X0,Y0,front,mirror){
+  let X=vn(X0),Z=vn(vx(X,Y0)),Y=vx(Z,X);
+  if(mirror){X=[-X[0],X[1],X[2]];Y=[-Y[0],Y[1],Y[2]];Z=[-Z[0],Z[1],Z[2]]}
+  if((Z[2]>0)!==front){X=vneg(X);Z=vneg(Z)}
+  return {X,Y,Z};
+}
+const ob3={tor:null,head:null,k:0};
+function blend(prev,cur,a){if(!prev||prev.Z[0]*cur.Z[0]+prev.Z[1]*cur.Z[1]+prev.Z[2]*cur.Z[2]<0)return cur;const X=vn(vlerp(prev.X,cur.X,a)),Y0=vlerp(prev.Y,cur.Y,a),Z0=vlerp(prev.Z,cur.Z,a);
+  const Z=vn(vs(Z0,vk(X,Z0[0]*X[0]+Z0[1]*X[1]+Z0[2]*X[2])));let Y=vx(Z,X);if(Y[0]*Y0[0]+Y[1]*Y0[1]+Y[2]*Y0[2]<0)Y=vneg(Y);return {X,Y:vn(Y),Z}}
+function placeOrgans(g,world,front,mirror,F){
+  if(!T3){if(!t3Loading)loadThree();return}
+  /* the torso frame comes from the same screen landmarks as the 2D layers:
+     x = from the person's right shoulder to the left one, y = up toward the head, z = toward the camera on a front view */
+  const P=g.p,Xs=nrm(sub(P[11],P[12]));let Us=perp(Xs);if(dot2(Us,sub(g.hc,g.Sm))<0)Us=mul(Us,-1);
+  const tor={X:[Xs.x,-Xs.y,0],Y:[Us.x,-Us.y,0],Z:[0,0,front?1:-1]};
+  /* pixels per metre: shoulder width is about 0.38 m, shoulders to hips about 0.5 m */
+  let k=g.sw/.38;if(g.hipsOk)k=Math.max(k,g.tl/.52);
+  ob3.k=ob3.k?ob3.k+(k-ob3.k)*.3:k;k=ob3.k;
+  /* head: from the face mesh when there is one, else from the ears */
+  let eyeL=P[2],eyeR=P[5],hc=g.hc,kh=k;
+  if(F){const p=F.p;eyeL=mid(p[263],p[362]);eyeR=mid(p[33],p[133]);hc=lerp(mid(p[234],p[454]),p[168],.15);kh=F.fs/.052}
+  else{const ed=len(sub(P[7],P[8]));if(ed>g.sw*.25)kh=ed/.15}
+  const hd={X:tor.X,Y:tor.Y,Z:tor.Z};
+  const anchor={torso:g.Sm,head:hc,eyeL,eyeR};
+  for(const ob of objs){
+    const sl2=ob.slot,m=ob.mesh;if(!m)continue;
+    const isT=sl2.f==='torso',B=isT?tor:hd,A=anchor[sl2.f],kk=isT?k:kh;
+    let ok=st.org&&A;if(sl2.o==='brain')ok=ok&&!st.bones;
+    if(sl2.f.startsWith('eye'))ok=ok&&front;
+    m.visible=!!ok;if(!ok){ob.scr=null;continue}
+    const o=sl2.pos,off=[B.X[0]*o[0]+B.Y[0]*o[1]+B.Z[0]*o[2],B.X[1]*o[0]+B.Y[1]*o[1]+B.Z[1]*o[2],B.X[2]*o[0]+B.Y[2]*o[1]+B.Z[2]*o[2]];
+    const px=A.x+off[0]*kk,py=A.y-off[1]*kk,pz=off[2]*kk,sc=sl2.s*kk,fx=sl2.flip?-1:1;
+    m.matrix.set(B.X[0]*sc*fx,B.Y[0]*sc,B.Z[0]*sc,px, B.X[1]*sc*fx,B.Y[1]*sc,B.Z[1]*sc,-py, B.X[2]*sc*fx,B.Y[2]*sc,B.Z[2]*sc,pz, 0,0,0,1);
+    m.matrixWorldNeedsUpdate=true;
+    ob.scr=sl2.lab.map(([t,q])=>{const d=[B.X[0]*q[0]+B.Y[0]*q[1]+B.Z[0]*q[2],B.X[1]*q[0]+B.Y[1]*q[1]+B.Z[1]*q[2]];return [t,V(A.x+d[0]*kk,A.y-d[1]*kk)]});
+  }
+}
+const dot2=(a,b)=>a.x*b.x+a.y*b.y;
+function hideOrgans(){for(const ob of objs){if(ob.mesh)ob.mesh.visible=false;ob.scr=null}}
+function render3D(){
+  if(!renderer)return;
+  if(gl.width!==Math.round(W*dpr)||gl.height!==Math.round(H*dpr)){renderer.setPixelRatio(dpr);renderer.setSize(W,H,false)}
+  if(camera.right!==W||camera.bottom!==-H){camera.left=0;camera.right=W;camera.top=0;camera.bottom=-H;camera.updateProjectionMatrix()}
+  renderer.render(scene,camera);
+}
+loadThree();
+
+/* ---------- main loop ---------- */
+const status=$('#status'),hintEl=$('#hint');
+function setStatus(t){if(status.textContent!==t)status.textContent=t}
+let poseGood=0,poseHint='',poseHintT=-9999;
+function validPose(L){
+  const vw=video.videoWidth||1,vh=video.videoHeight||1,v=i=>L[i].visibility??1,P=i=>V(L[i].x*vw,L[i].y*vh),d=(a,b)=>len(sub(P(a),P(b)));
+  if(v(11)<.6||v(12)<.6)return 'צריך לראות את שתי הכתפיים. התרחקו כך שפלג הגוף העליון ייכנס לפריים';
+  const sw=d(11,12),mn=Math.min(vw,vh);
+  if(sw<mn*.05)return 'האדם רחוק מדי. התקרבו מעט';
+  const ms=mid(P(11),P(12)),mh=mid(P(23),P(24)),tr=len(sub(mh,ms))/sw;
+  if(tr<.7||tr>2.6)return 'הגוף לא זוהה בבירור. צריך לראות יותר מהגוף';
+  const chk=(a,b,lo,hi)=>v(a)<.5||v(b)<.5||((x=>x>=lo&&x<=hi)(d(a,b)/sw));
+  if(!(chk(11,13,.3,1.7)&&chk(12,14,.3,1.7)&&chk(13,15,.3,1.7)&&chk(14,16,.3,1.7)&&chk(23,25,.45,2.3)&&chk(24,26,.45,2.3)&&chk(23,24,.3,1.4)&&chk(7,8,.15,1.0)))return 'הגוף לא זוהה בבירור. צריך לראות יותר מהגוף';
+  return '';
+}
+const bbox=(L,vw,vh)=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const q of L){a=Math.min(a,q.x);b=Math.min(b,q.y);c=Math.max(c,q.x);d=Math.max(d,q.y)}return Math.hypot((c-a)*vw,(d-b)*vh)};
+function runFace(ts,t){try{const r=faceLm.detectForVideo(video,ts);if(r.faceLandmarks&&r.faceLandmarks.length){lastFace=r.faceLandmarks[0];lastBS={};((r.faceBlendshapes&&r.faceBlendshapes[0]&&r.faceBlendshapes[0].categories)||[]).forEach(c=>lastBS[c.categoryName]=c.score);seenFace=t;return true}}catch(e){}return false}
+function runHand(ts,t){try{const r=handLm.detectForVideo(video,ts);if(r.landmarks&&r.landmarks.length){lastHand=r.landmarks[0];handLabel=(r.handedness&&r.handedness[0]&&r.handedness[0][0]&&r.handedness[0][0].categoryName)||'Right';seenHand=t;return true}}catch(e){}return false}
+function detect(t){
+  const ts=performance.now(),vw=video.videoWidth||1,vh=video.videoHeight||1;fc++;
+  let gotP=false;
+  if(poseLm&&st.track!=='hand'&&st.track!=='face'&&(st.track==='body'||(cur!=='hand'&&cur!=='face')||fc%6===0)){
+    try{const r=poseLm.detectForVideo(video,ts),L=r.landmarks&&r.landmarks[0];
+      if(L){const why=validPose(L);if(!why){poseGood++;if(poseGood>=3||cur==='body'){lastPose=L;lastWorld=r.worldLandmarks&&r.worldLandmarks[0];seenPose=t;cur='body';gotP=true}}else{poseGood=0;poseHint=why;poseHintT=t}}else poseGood=0}catch(e){}
+  }
+  if(gotP){if(faceLm&&fc%2===0){const L=lastPose,hs=Math.hypot((L[7].x-L[8].x)*vw,(L[7].y-L[8].y)*vh);if(hs>Math.min(vw,vh)*.08)runFace(ts+.1,t)}}
+  else if(st.track!=='body'){
+    const wF=faceLm&&st.track!=='hand',wH=handLm&&st.track!=='face';
+    if(wF&&wH){fc%2?runFace(ts+.1,t):runHand(ts+.2,t)}else if(wF)runFace(ts+.1,t);else if(wH)runHand(ts+.2,t);
+    if(cur!=='body'||t-seenPose>300){const fOK=t-seenFace<400,hOK=t-seenHand<400;
+      if(fOK&&hOK)cur=bbox(lastHand,vw,vh)>bbox(lastFace,vw,vh)*.8?'hand':'face';else if(fOK)cur='face';else if(hOK)cur='hand'}
+  }
+  if(cur==='body'&&t-seenPose>400)cur=t-seenHand<400?'hand':t-seenFace<400?'face':null;
+  if(cur==='hand'&&t-seenHand>400)cur=null;
+  if(cur==='face'&&t-seenFace>400)cur=null;
+}
+function loop(t){
+  const dt=Math.min(200,t-(lastFrame||t));lastFrame=t;ftAvg=ftAvg*.95+dt*.05;LOW=ftAvg>50;
+  ctx.setTransform(dpr,0,0,dpr,0,0);lx.setTransform(dpr,0,0,dpr,0,0);lx.clearRect(0,0,W,H);let orgShown=false;
+  let kind=null,pts=null,frontRaw=false,facePts=null,faceBS=null;
+  if(st.mode==='cam'&&video.readyState>=2&&video.videoWidth){
+    const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2,mir=st.facing==='user';
+    ctx.save();if(mir){ctx.translate(W,0);ctx.scale(-1,1)}ctx.drawImage(video,ox,oy,vw*s,vh*s);ctx.restore();
+    if(video.currentTime!==lastT){lastT=video.currentTime;detect(t)}
+    const map=q=>V((mir?1-q.x:q.x)*vw*s+ox,q.y*vh*s+oy);
+    if(cur==='body'&&lastPose){kind='body';pts=lastPose.map(map);frontRaw=lastPose[11].x>lastPose[12].x||(lastPose[0].visibility??0)>.85}
+    if((cur==='body'||cur==='face')&&lastFace&&t-seenFace<450){facePts=lastFace.map(map);faceBS=lastBS}
+    if(cur==='face'&&facePts){kind='face';pts=facePts}
+    else if(cur==='hand'&&lastHand){kind='hand';pts=lastHand.map(map);
+      const a=V((lastHand[5].x-lastHand[0].x)*vw,(lastHand[5].y-lastHand[0].y)*vh),b=V((lastHand[17].x-lastHand[0].x)*vw,(lastHand[17].y-lastHand[0].y)*vh),cr=a.x*b.y-a.y*b.x;
+      frontRaw=(handLabel==='Left'?cr>0:cr<0)}
+  }else{
+    const gr=ctx.createRadialGradient(W/2,H*.45,10,W/2,H*.45,Math.max(W,H)*.7);gr.addColorStop(0,'#3a2c26');gr.addColorStop(1,'#0b0c0f');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+    if(st.mode!=='cam'){if(st.track==='face'){const d=demoFace(t);kind='face';pts=d.pts;facePts=d.pts;faceBS=d.bs;frontRaw=true}
+      else if(st.track==='hand'){kind='hand';pts=demoHand(t);const a=sub(pts[5],pts[0]),b=sub(pts[17],pts[0]);frontRaw=(a.x*b.y-a.y*b.x)<0}
+      else if(location.hash==='#selfie'){const d=demoSelfie(t);kind='body';pts=d.pts;facePts=d.face;faceBS=d.bs;frontRaw=true}
+      else{const d=demoBody(t);kind='body';pts=d.pts;demoW=d.world;frontRaw=!d.back}}
+  }
+  ctx.fillStyle=`rgba(0,0,0,${st.dim})`;ctx.fillRect(0,0,W,H);
+  if(pts){
+    if(kind!==curKind){curKind=kind;smH=smB=smF0=null;sideScore=frontRaw?1:0}
+    let sm=kind==='hand'?smH:kind==='face'?smF0:smB;
+    if(!sm||sm.length!==pts.length||len(sub(sm[0],pts[0]))>W*.3)sm=pts.map(q=>V(q.x,q.y));else sm=sm.map((q,i)=>lerp(q,pts[i],.5));
+    if(kind==='hand')smH=sm;else if(kind==='face')smF0=sm;else smB=sm;
+    sideScore=sideScore*.85+(frontRaw?1:0)*.15;
+    const front=st.side==='auto'?sideScore>.5:st.side==='front';
+    const ga=(on,a)=>{ctx.globalAlpha=a;return on};
+    let F=null;
+    if(facePts){if(kind==='face')F=faceData(sm,faceBS);else{if(!smF||smF.length!==facePts.length||len(sub(smF[1],facePts[1]))>W*.2)smF=facePts.map(q=>V(q.x,q.y));else smF=smF.map((q,i)=>lerp(q,facePts[i],.6));F=faceData(smF,faceBS)}}else smF=null;
+    if(F&&location.hash==='#mesh'){ctx.fillStyle='rgba(120,255,140,.8)';for(const q of F.p){ctx.fillRect(q.x-1,q.y-1,2,2)}}
+    if(kind==='face'){if(F.fs>6){const ks=nearSide(F),S=SIDE[ks];
+        if(ga(st.bones,.95)){drawSkull({F});lab('גולגולת',F.p[10]);lab('לסת תחתונה',F.p[S.chin]);lab('עצם הלחי',F.p[S.cheek]);lab('ארובת העין',mid(F.p[S.e[0]],F.p[S.e[1]]))}
+        if(ga(st.mus,st.bones?.82:.92)){labels.length=0;faceMuscles(F,true)}
+        if(ga(st.ves,.95)){labels.length=0;faceVessels(F,true)}
+        ctx.globalAlpha=1;if(st.labels)drawLabels(F.p[1]);labels.length=0}
+      const ex=exprText(F);setStatus((st.mode==='cam'?'':'הדגמה · ')+'פנים · '+(Math.abs(F.yaw)>.62?'פרופיל':'חזית')+(ex?' · '+ex:''))}
+    else if(kind==='hand'){LOD=1.5;const g=handFrame(sm);if(g.S>20){
+        if(ga(st.bones,.95))handBones(g);if(ga(st.mus,st.bones?.82:.92)){labels.length=0;handMuscles(g,front)}if(ga(st.ves,.95)){labels.length=0;handVessels(g,front)}
+        ctx.globalAlpha=1;if(st.labels)drawLabels(g.c);labels.length=0}
+      setStatus((st.mode==='cam'?'':'הדגמה · ')+(front?'כף היד':'גב היד'))}
+    else{const b=bodyFrame(sm,front,kind==='body'&&st.mode==='cam'&&lastPose?lastPose.map(q=>q.visibility??1):null);b.F=F||null;LOD=Math.min(3,Math.max(1,b.BS/(W*.3)));if(b.BS>15){
+        if(ga(st.bones,.95))bodyBones(b);if(ga(st.mus,st.bones?.8:.92)){labels.length=0;bodyMuscles(b)}if(ga(st.ves,.95)){labels.length=0;bodyVessels(b)}
+        ctx.globalAlpha=1;
+        {if(true){placeOrgans(orgFrame(b,sm),null,front,false,b.F);orgShown=true;if(st.org){const ol=[];for(const ob of objs)if(ob.scr)for(const [tx,pt] of ob.scr)ol.push([tx,pt]);if(ol.length){labels.length=0;labels.push(...ol)}}}}
+        if(st.labels)drawLabels(b.C);labels.length=0}
+      {const ex=b.F?exprText(b.F):'';let tx=(st.mode==='cam'?'':'הדגמה · ')+'גוף · '+(front?'מבט קדמי':'מבט אחורי')+(ex?' · '+ex:'');if(st.org){if(t3Fail)tx+=' · האיברים לא נטענו';else if(!T3||!meshes.has('heart'))tx+=' · בונה איברים…'}setStatus(tx)}}
+  }else{smH=smB=null;curKind=null;
+    if(st.mode==='cam')setStatus(loading?'טוען מודלים…':'מחפש…')}
+  if(!orgShown)hideOrgans();render3D();
+  {let h='';if(st.mode==='cam'&&!pts&&!loading){
+      if(st.track!=='hand'&&st.track!=='face'&&t-poseHintT<700)h=poseHint+'<small>אם רוצים לראות יד, כוונו אליה מקרוב או בחרו "מעקב: יד"</small>';
+      else h=st.track==='face'?'כוונו את המצלמה אל הפנים<small>ממרחק 30–80 ס״מ. נסו לפתוח את הפה, לחייך או להרים גבות</small>':st.track==='hand'?'כוונו את המצלמה אל כף היד<small>ממרחק 30–50 ס״מ, כל היד בתוך הפריים</small>':st.track==='body'?'כוונו אל אדם שעומד במרחק 2–3 מטרים<small>הכתפיים והמותניים צריכים להיות בפריים</small>':'כוונו אל אדם, פנים או כף יד<small>גוף: 2–3 מטרים · פנים: 30–80 ס״מ · יד: 30–50 ס״מ</small>'}
+    if(loading&&st.mode==='cam')h='טוען מודלי זיהוי…<small>בפעם הראשונה זה לוקח כמה שניות</small>';
+    if(hintEl.dataset.h!==h){hintEl.dataset.h=h;hintEl.innerHTML=h;hintEl.classList.toggle('hide',!h)}}
+  requestAnimationFrame(loop);
+}
+resize();requestAnimationFrame(loop);
+
+/* ---------- camera & models ---------- */
+const errEl=$('#err');
+async function loadModels(){
+  loading=true;
+  try{
+    const {FilesetResolver,HandLandmarker,PoseLandmarker,FaceLandmarker}=await import(CDN+'/vision_bundle.mjs');
+    const fs=await FilesetResolver.forVisionTasks(CDN+'/wasm');
+    const mk=async(Cls,o)=>{try{return await Cls.createFromOptions(fs,{...o,baseOptions:{...o.baseOptions,delegate:'GPU'}})}catch(e){return await Cls.createFromOptions(fs,{...o,baseOptions:{...o.baseOptions,delegate:'CPU'}})}};
+    [handLm,poseLm,faceLm]=await Promise.all([
+      mk(HandLandmarker,{baseOptions:{modelAssetPath:HAND_M},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5}),
+      mk(PoseLandmarker,{baseOptions:{modelAssetPath:POSE_M},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5}),
+      mk(FaceLandmarker,{baseOptions:{modelAssetPath:FACE_M},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,minFaceDetectionConfidence:.5,minFacePresenceConfidence:.5,minTrackingConfidence:.5}).catch(()=>null)]);
+  }catch(e){fail('לא הצלחתי לטעון את מודלי הזיהוי. בדקו חיבור לאינטרנט ונסו שוב.')}
+  loading=false;
+}
+function showBar(){$('#start').classList.add('hide');bar.classList.remove('hide');measure()}
+function fail(msg){st.mode='demo';errEl.textContent=msg;$('#start').classList.remove('hide');bar.classList.add('hide');measure()}
+async function startCam(){
+  errEl.textContent='';
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fail('המצלמה עובדת רק כשהדף נפתח בכתובת https (למשל דרך Netlify).');return}
+  try{if(stream)stream.getTracks().forEach(t=>t.stop());
+    const vc=fm=>({audio:false,video:{facingMode:fm,width:{ideal:1280},height:{ideal:720}}});
+    try{stream=await navigator.mediaDevices.getUserMedia(vc({exact:st.facing}))}catch(e1){stream=await navigator.mediaDevices.getUserMedia(vc({ideal:st.facing}))}
+    video.srcObject=stream;await video.play();
+  }catch(e){fail('אין גישה למצלמה. אשרו הרשאת מצלמה בדפדפן ונסו שוב.');return}
+  st.mode='cam';smH=smB=null;lastHand=lastPose=null;cur=null;poseGood=0;
+  showBar();$('#camBtn').classList.add('hide');measure();
+  if(!handLm&&!loading)loadModels();
+}
+const flipTxt=()=>{$('#flipBtn').textContent=st.facing==='user'?'מצלמה אחורית':'מצלמה קדמית'};
+$('#goCam').onclick=()=>{st.facing='environment';flipTxt();startCam()};$('#goSelfie').onclick=()=>{st.facing='user';flipTxt();startCam()};$('#camBtn').onclick=startCam;$('#goDemo').onclick=showBar;
+$('#flipBtn').onclick=()=>{st.facing=st.facing==='environment'?'user':'environment';flipTxt();poseGood=0;if(st.mode==='cam')startCam()};
+$('#minBtn').onclick=e=>{const m=bar.classList.toggle('min');e.currentTarget.textContent=m?'הצג פקדים':'הסתר פקדים';measure()};
+
+/* ---------- controls ---------- */
+const chip=(id,key)=>{const b=$(id);b.onclick=()=>{st[key]=!st[key];b.setAttribute('aria-pressed',st[key])}};
+chip('#cBones','bones');chip('#cMus','mus');chip('#cVes','ves');chip('#cOrg','org');
+$('#lblBtn').onclick=e=>{st.labels=!st.labels;e.currentTarget.textContent='שמות: '+(st.labels?'פועל':'כבוי');e.currentTarget.setAttribute('aria-pressed',st.labels)};
+const sides=['auto','front','back'],sideTxt={auto:'צד: אוטומטי',front:'צד: קדמי / כף',back:'צד: אחורי / גב'};
+$('#sideBtn').onclick=e=>{st.side=sides[(sides.indexOf(st.side)+1)%3];e.currentTarget.textContent=sideTxt[st.side]};
+const tracks=['auto','body','hand','face'],trackTxt={auto:'מעקב: אוטומטי',body:'מעקב: גוף',hand:'מעקב: יד',face:'מעקב: פנים'};
+$('#trackBtn').onclick=e=>{st.track=tracks[(tracks.indexOf(st.track)+1)%tracks.length];e.currentTarget.textContent=trackTxt[st.track];cur=null};
+$('#dim').oninput=e=>{st.dim=+e.target.value};
+}
+</script>
+</body>
+</html>
