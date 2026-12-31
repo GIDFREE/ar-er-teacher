@@ -625,6 +625,7 @@ const LAT={
  'שריר המצח':'M. frontalis','שריר הרקה':'M. temporalis','שריר טבעתי של העין':'M. orbicularis oculi','שריר האף':'M. nasalis','מרים השפה העליונה':'M. levator labii superioris',
  'שריר הלחי הקטן':'M. zygomaticus minor','שריר הלחי הגדול':'M. zygomaticus major','שריר הלעיסה':'M. masseter','שריר החצוצרן':'M. buccinator','שריר הצחוק':'M. risorius',
  'שריר טבעתי של הפה':'M. orbicularis oris','מוריד זווית הפה':'M. depressor anguli oris','מוריד השפה התחתונה':'M. depressor labii inferioris','שריר הסנטר':'M. mentalis',
+ 'לשון':'Lingua','עצם הלשון':'Os hyoideum','שריר הסנטר-לשון':'M. genioglossus','שריר עצם הלשון-לשון':'M. hyoglossus','שריר הדורבן-לשון':'M. styloglossus',
  'עצם המצח':'Os frontale','עצם הלחי':'Os zygomaticum','לסת עליונה':'Maxilla','עצם האף':'Os nasale','עצם הרקה':'Os temporale','עצם הקודקוד':'Os parietale','עצם העורף':'Os occipitale','שיניים':'Dentes',
  'שוקית':'Fibula','פיקה':'Patella','עצם העקב':'Calcaneus','ענף רקתי':'R. temporalis n. facialis','ענף לחייני':'Rr. zygomatici','ענף לחי':'Rr. buccales','ענף הלסת':'R. marginalis mandibulae','עצב על-ארובתי':'N. supraorbitalis','עצב תת-ארובתי':'N. infraorbitalis','עצב הסנטר':'N. mentalis','חוט השדרה':'Medulla spinalis','זנב הסוס':'Cauda equina','עצבים בין-צלעיים':'Nn. intercostales','גזע סימפתטי':'Truncus sympathicus',
  'עצב הסרעפת':'N. phrenicus','עצב התועה':'N. vagus','מקלעת הזרוע':'Plexus brachialis','עצב מדיאני':'N. medianus','עצב אולנרי':'N. ulnaris','עצב רדיאלי':'N. radialis',
@@ -1951,6 +1952,50 @@ function faceMuscleDefs(){
   sheet('שריר הסנטר',[[.04,-.73,1.0],[.1,-.75,.98]],[[.04,-.92,1.0],[.1,-.92,.97]],3,.05,.0015,2);
   FMS_CACHE=out;return out;
 }
+/* ---------- 12.8: the tongue, the hyoid bone and the muscles that move the tongue ----------
+   Drawn in the same skull units as the facial muscles, so everything rides on the head and the jaw
+   (the tongue sits low enough to move with the lower jaw). The tongue itself is a bundle of fibres
+   (its intrinsic muscles); three pairs of extrinsic muscles pull it from the chin, the hyoid and the skull. */
+const TONG3=[lin('#d9666f'),lin('#cc5560'),lin('#e27d83')];
+let TONGUE_CACHE=null;
+function tongueDefs(){
+  if(TONGUE_CACHE)return TONGUE_CACHE;
+  const root=[0,-.66,.3],tip=[0,-.56,.93];
+  const c=u=>[0,root[1]+(tip[1]-root[1])*u+.05*Math.sin(Math.PI*u),root[2]+(tip[2]-root[2])*u];
+  const hw=u=>(.16+.1*Math.min(1,u/.45))*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,(u-.55)/.45),2)));
+  const hh=u=>.085*(1-.4*u);
+  const body=[];
+  for(const v of [-1,-.67,-.33,0,.33,.67,1])for(const w of [-1,0,1]){
+    const P=[];for(let i=0;i<=10;i++){const u=Math.min(.98,i/10),q=c(u);P.push([q[0]+v*hw(u),q[1]+w*hh(u),q[2]])}
+    body.push(P)}
+  const under=(u,v)=>{const q=c(u);return [q[0]+v*hw(u)*.8,q[1]-hh(u),q[2]]};
+  const side=(u,s)=>{const q=c(u);return [q[0]+s*hw(u)*.95,q[1],q[2]]};
+  const hyoid=[[-.36,-.98,.30],[-.28,-1.03,.42],[-.14,-1.06,.5],[0,-1.07,.52],[.14,-1.06,.5],[.28,-1.03,.42],[.36,-.98,.30]];
+  const genio=[];for(const [u,v] of [[.12,0],[.3,0],[.5,0],[.7,0],[.88,0],[.4,-.6],[.4,.6]])genio.push([[0,-.8,.97],vlerp([0,-.8,.97],under(u,v),.5),under(u,v)]);
+  const hyo=[],stylo=[];
+  for(const s of [1,-1]){
+    for(const u of [.25,.4,.55]){const a=[s*.3,-1.02,.4],b=side(u,s);hyo.push([a,vlerp(a,b,.5),b])}
+    const a=[s*.56,-.55,.02],b=side(.7,s);stylo.push([a,[s*.5,-.62,.2],[s*.4,-.66,.5],b]);
+  }
+  TONGUE_CACHE={body,hyoid,genio,hyo,stylo,lab:{at:c,hw,hh}};
+  return TONGUE_CACHE;
+}
+function tongue3D(D,kh){
+  const T=tongueDefs(),M=MUS3,F=q=>SKF(q);
+  T.body.forEach((P,i)=>D.tube(P.map(F),.0042*kh,.0042*kh,TONG3[i%3],6,true,2));
+  D.tube(T.hyoid.map(F),.0035*kh,.0035*kh,BONE3,7,true,2);
+  T.genio.forEach((P,i)=>D.tube(P.map(F),.0016*kh,.0016*kh,M[i%3],6,true,2));
+  T.hyo.forEach((P,i)=>D.tube(P.map(F),.0016*kh,.0016*kh,M[i%3],6,true,2));
+  T.stylo.forEach((P,i)=>D.tube(P.map(F),.0016*kh,.0016*kh,M[i%3],6,true,2));
+  if(st.labels){
+    const c=T.lab.at;
+    lab('לשון',scr3(F([.1,c(.6)[1]-.04,c(.6)[2]])),2,1);
+    lab('עצם הלשון',scr3(F(T.hyoid[3])),2,1);
+    lab('שריר הסנטר-לשון',scr3(F(T.genio[2][1])),2,2);
+    lab('שריר עצם הלשון-לשון',scr3(F(T.hyo[1][1])),2,2);
+    lab('שריר הדורבן-לשון',scr3(F(T.stylo[0][2])),2,2);
+  }
+}
 function faceMuscles3D(g,front){
   const D=FM;D.reset();D.on=false;
   if(!(st.mus&&front&&FR.headOn&&g.headOk)){D.flush();return}
@@ -1959,6 +2004,7 @@ function faceMuscles3D(g,front){
     m.F.forEach((P,i)=>D.tube(P.map(q=>SKF([s*q[0],q[1],q[2]])),m.r*kh,m.r*kh,MUS3[i%3],6,!m.ring,2));
     if(st.labels&&(s<0)===(m.name.length%2===0)){const P=m.F[Math.floor(m.F.length/2)],q=P[Math.floor(P.length*m.li)];lab(m.name,scr3(SKF([s*q[0],q[1],q[2]])),2,m.lv)}
   }
+  tongue3D(D,kh);
   /* sternocleidomastoid and platysma: from the head down to the chest, so between the two frames */
   const ant=vn(TV([0,0,1]));
   for(const s of [1,-1]){
