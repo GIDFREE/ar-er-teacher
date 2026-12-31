@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AR DOC · שכבות הגוף והאיברים · גרסה 12.3</title>
+<title>AR DOC · שכבות הגוף והאיברים · גרסה 12.7</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -55,7 +55,7 @@ input[type=range]{width:min(52vw,240px);accent-color:#fff;height:30px}
 <div class="top">
   <div class="grp">
     <span class="pill" id="status">הדגמה</span>
-    <span class="pill ver" id="ver">AR DOC · גרסה 12.3</span>
+    <span class="pill ver" id="ver">AR DOC · גרסה 12.7</span>
     <button class="pill ver" id="det" type="button" title="רמת פירוט: מתעדכנת לפי המרחק. לחיצה נועלת רמה">פירוט: אוטו ●○○</button>
   </div>
   <div class="grp">
@@ -85,7 +85,7 @@ input[type=range]{width:min(52vw,240px);accent-color:#fff;height:30px}
 <button class="small hide" id="showBar" type="button">☰ שכבות</button>
 
 <div class="start" id="start">
-  <span class="vtag">AR DOC · גרסה 12.3 · שמות לטיניים ופירוט לפי מרחק</span>
+  <span class="vtag">AR DOC · גרסה 12.7 · זיהוי גוף מדויק יותר ופחות עומס</span>
   <h1>שכבות הגוף והאיברים</h1>
   <p>כוונו את המצלמה האחורית אל אדם שעומד במרחק 2–3 מטרים, או אל כף יד מקרוב. עצמות, שרירים וגידים, כלי דם, עצבים ואיברים (מוח, עיניים, לב, ריאות, כבד, קיבה וכליות) יופיעו עליו ויזוזו איתו. ככל שמתקרבים נחשפים יותר שמות, בעברית ובלטינית, ועובדות קצרות. מאחור רצה הדגמה מדומה.</p>
   <div class="row">
@@ -407,7 +407,7 @@ O.skull={
   reg:{cr:['#e9ddc1','#e9ddc1','גולגולת'],fa:['#e4d6b7','#e4d6b7','עצמות הפנים'],md:['#ddceae','#ddceae','לסת תחתונה'],
     th:['#f8f3e8','#f8f3e8','שיניים'],so:['#5e4a31','#5e4a31','חלל'],su:['#a38c66','#a38c66','תפר']},
   labels:[],
-  f(x,y,z,need){
+  f(x,y,z,need,part){
     const ax=abs(x);
     /* cranium: a shell, open below the skull base */
     const co=ell(x,y,z,[0,.42,-.08],[.74,.78,.98]),ci=ell(x,y,z,[0,.42,-.08],[.67,.71,.91]);
@@ -438,18 +438,19 @@ O.skull={
     md=smin(md,ell(x,y,z,[0,-.77,.8],[.3,.1,.15]),.06);
     md=smin(md,ell(ax,y,z,[.53,-.4,.1],[.055,.3,.17]),.06);
     /* teeth, only near the mouth */
-    let th=1e9;
+    let th=1e9,thL=1e9;
     if(y>-.8&&y<-.38&&z>.5&&ax<.42){
       for(let i=-5;i<=5;i++){const tx=i*.06,tz=.97-1.3*tx*tx;
         th=min(th,rc(x,y,z,[tx,-.46,tz-.02],[tx,-.585,tz],.034,.03));
-        th=min(th,rc(x,y,z,[tx,-.605,tz-.03],[tx,-.73,tz-.05],.028,.032));}
+        thL=min(thL,rc(x,y,z,[tx,-.605,tz-.03],[tx,-.73,tz-.05],.028,.032));}
     }
+    /* 12.4: the lower jaw and lower teeth are a part of their own, so the mouth can open */
+    if(part==='jaw'){const dj=min(md,thL);if(need)R=thL<=dj+.002?'th':'md';return dj}
     let d=smin(crS,fa,.06);
     d=smin(d,ell(ax,y,z,[.62,-.2,-.12],[.09,.14,.1]),.04);
-    d=min(d,md);d=min(d,th);
+    d=min(d,th);
     if(need){
       if(th<=d+.002)R='th';
-      else if(md<=d+.002)R='md';
       else if(min(orb,nap)<.04)R='so';
       else if(su>.006&&crS<fa)R='su';
       else R=crS<fa?'cr':'fa';
@@ -457,6 +458,8 @@ O.skull={
     return d;
   }
 };
+O.jaw={box:[[-.72,-1.1,-.25],[.72,-.02,1.08]],n:64,cut:{n:[0,0,1],d:0},cutView:[0,0],view:[.3,.1],reg:O.skull.reg,labels:[],f(x,y,z,need){return O.skull.f(x,y,z,need,'jaw')}};
+
 
 /* PELVIS: 1 unit = 10 cm, origin between the hip joints, +x the patient's left, +y up, +z forward */
 O.pelvis={
@@ -554,13 +557,13 @@ return {build,sdf:(n,x,y,z)=>O[n].f(x,y,z,false),names:Object.keys(O),meta:Objec
 </script>
 <script type="module">
 {
-const VERSION='12.3';
+const VERSION='12.7';
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),baseCtx=cv.getContext('2d'),gl=$('#gl'),lv=$('#lv'),lx=lv.getContext('2d'),video=$('#vid');
 let ctx=baseCtx;
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const HAND_MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const POSE_MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const POSE_MODEL_=0;const POSE_MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const THREE_URLS=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://unpkg.com/three@0.160.0/build/three.module.js'];
 let W=0,H=0,dpr=1;
 function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;for(const c of [cv,lv]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}}
@@ -568,6 +571,7 @@ addEventListener('resize',resize);resize();
 
 const st={headK:1.3,nrv:true,bones:true,mus:true,ves:true,org:true,labels:true,lang:'both',detLock:-1,dim:.35,side:'auto',track:'auto',facing:'environment',mode:'demo',held:'heart'};
 let handLm=null,poseLm=null,stream=null,loading=false,lastT=-1,vframe=0;
+let bodyScore=0,bodyHint='',handLive={},occ=null;
 let handHits=0,handRaw=null,handSeen=0,handLabel='Right',poseRaw=null,poseWorld=null,poseSeen=0,active='',sm=null,bsm=null,palmScore=0,frontScore=1;
 
 /* ---------- vector helpers ---------- */
@@ -617,7 +621,12 @@ const LAT={
  'עורק רקתי שטחי':'A. temporalis superficialis','עורק הפנים':'A. facialis','עורק העורף':'A. occipitalis','עורק העין':'A. ophthalmica','וריד העין':'V. ophthalmica superior',
  'סינוס רוחבי':'Sinus transversus','סינוס סגיטלי עליון':'Sinus sagittalis superior','וריד הפנים':'V. facialis','וריד הצוואר החיצוני':'V. jugularis externa',
  'עורק הריאה':'A. pulmonalis','וריד הריאה':'V. pulmonalis','גזע הצליאק':'Truncus coeliacus','עורק המעי העליון':'A. mesenterica superior','עורק הכסל':'A. iliaca communis','עורק תת-בריחי':'A. subclavia',
- 'חוליות צוואר':'Vertebrae cervicales','ענף רקתי':'R. temporalis n. facialis','ענף לחייני':'Rr. zygomatici','ענף לחי':'Rr. buccales','ענף הלסת':'R. marginalis mandibulae','עצב על-ארובתי':'N. supraorbitalis','עצב תת-ארובתי':'N. infraorbitalis','עצב הסנטר':'N. mentalis','חוט השדרה':'Medulla spinalis','זנב הסוס':'Cauda equina','עצבים בין-צלעיים':'Nn. intercostales','גזע סימפתטי':'Truncus sympathicus',
+ 'חוליות צוואר':'Vertebrae cervicales','חוליות גב':'Vertebrae thoracicae','חוליות מותניות':'Vertebrae lumbales','דיסק בין-חולייתי':'Discus intervertebralis',
+ 'שריר המצח':'M. frontalis','שריר הרקה':'M. temporalis','שריר טבעתי של העין':'M. orbicularis oculi','שריר האף':'M. nasalis','מרים השפה העליונה':'M. levator labii superioris',
+ 'שריר הלחי הקטן':'M. zygomaticus minor','שריר הלחי הגדול':'M. zygomaticus major','שריר הלעיסה':'M. masseter','שריר החצוצרן':'M. buccinator','שריר הצחוק':'M. risorius',
+ 'שריר טבעתי של הפה':'M. orbicularis oris','מוריד זווית הפה':'M. depressor anguli oris','מוריד השפה התחתונה':'M. depressor labii inferioris','שריר הסנטר':'M. mentalis',
+ 'עצם המצח':'Os frontale','עצם הלחי':'Os zygomaticum','לסת עליונה':'Maxilla','עצם האף':'Os nasale','עצם הרקה':'Os temporale','עצם הקודקוד':'Os parietale','עצם העורף':'Os occipitale','שיניים':'Dentes',
+ 'שוקית':'Fibula','פיקה':'Patella','עצם העקב':'Calcaneus','ענף רקתי':'R. temporalis n. facialis','ענף לחייני':'Rr. zygomatici','ענף לחי':'Rr. buccales','ענף הלסת':'R. marginalis mandibulae','עצב על-ארובתי':'N. supraorbitalis','עצב תת-ארובתי':'N. infraorbitalis','עצב הסנטר':'N. mentalis','חוט השדרה':'Medulla spinalis','זנב הסוס':'Cauda equina','עצבים בין-צלעיים':'Nn. intercostales','גזע סימפתטי':'Truncus sympathicus',
  'עצב הסרעפת':'N. phrenicus','עצב התועה':'N. vagus','מקלעת הזרוע':'Plexus brachialis','עצב מדיאני':'N. medianus','עצב אולנרי':'N. ulnaris','עצב רדיאלי':'N. radialis',
  'עצב הירך':'N. femoralis','עצב השת':'N. ischiadicus','העצב המשולש':'N. trigeminus','עצב הפנים':'N. facialis','הצטלבות הראייה':'Chiasma opticum','קרינת הראייה':'Radiatio optica','עורק מרכזי של הרשתית':'A. centralis retinae','עצם העצה':'Os sacrum','עצם השוקה':'Tibia','קרקעית הקיבה':'Fundus gastricus','גוף הקיבה':'Corpus gastricum','חלק השוער':'Pars pylorica','שוער':'Pylorus','תריסריון':'Duodenum'
 };
@@ -626,7 +635,8 @@ const FACT={
  'גולגולת':'8 עצמות במוחון','לסת תחתונה':'העצם הנעה היחידה בגולגולת','ארובת העין':'בנויה מ-7 עצמות','צלעות':'12 זוגות',
  'עמוד השדרה':'33 חוליות','עצם הירך':'העצם הארוכה בגוף','מוח':'כ-1.4 ק״ג','לב':'כ-300 גרם · 4 חללים','כבד':'האיבר הפנימי הגדול בגוף',
  'ריאה ימנית':'3 אונות','ריאה שמאלית':'2 אונות','כליה':'כמיליון נפרונים','קיבה':'מתרחבת עד כ-1.5 ליטר','גלגל העין':'קוטר כ-24 מ״מ',
- 'עורק התרדמה':'מספק דם לראש ולמוח','עורק התרדמה הפנימי':'מזין את המוח ואת העין','עורק התרדמה החיצוני':'מזין את הפנים והקרקפת',
+ 'עורק התרדמה':'מספק דם לראש ולמוח','שריר הלעיסה':'סוגר את הלסת בלעיסה','שריר הלחי הגדול':'מושך את זווית הפה בחיוך','שריר טבעתי של העין':'סוגר את העפעפיים',
+ 'שריר טבעתי של הפה':'סוגר ומכווץ את השפתיים','שריר המצח':'מרים את הגבות','שריר הרקה':'מרים את הלסת','שריר החצוצרן':'מצמיד את הלחי לשיניים','פיקה':'עצם ששוכנת בתוך גיד','עורק התרדמה הפנימי':'מזין את המוח ואת העין','עורק התרדמה החיצוני':'מזין את הפנים והקרקפת',
  'עורק המוח האמצעי':'מזין את רוב צד המוח','חוט השדרה':'כ-45 ס״מ, מסתיים בגובה L1–L2','עצב התועה':'יורד מהמוח עד הבטן','עצב השת':'העצב העבה והארוך בגוף',
  'עצב הראייה':'כמיליון סיבים','עצב הפנים':'מפעיל את שרירי ההבעה','הצטלבות הראייה':'חצי מהסיבים עוברים לצד השני','עצב הסרעפת':'מפעיל את שריר הנשימה','עורק מרכזי של הרשתית':'נכנס לעין בתוך עצב הראייה','עורק העין':'מזין את הרשתית ואת העין','עורק חולייתי':'עולה דרך חוליות הצוואר',
  'סינוס סגיטלי עליון':'מנקז דם מפני המוח','עורק הריאה':'נושא דם דל חמצן לריאות','וריד הריאה':'מחזיר דם עשיר בחמצן ללב','וריד השער':'מוביל דם מהמעיים לכבד','וריד הצוואר':'מנקז דם מהמוח','אבי העורקים':'העורק הגדול בגוף','שריר העכוז':'השריר הגדול בגוף'
@@ -859,7 +869,7 @@ function bodyBones(g,front){
     const L=limb(g,a,b,c);if(!L)continue;
     B.push([L.a,L.b,.05*k,.042*k]);E.push([L.a,.065*k,.065*k,0]);
     if(L.c){const o=mul(L.n2,.022*k);B.push([add(L.b,o),add(L.c,o),.03*k,.034*k],[sub(L.b,o),sub(L.c,o),.034*k,.026*k]);
-      for(const f of (s>0?[17,19,21]:[18,20,22]))if(vis(p[f],.3))B.push([L.c,p[f],.018*k,.012*k]);}
+      if(!handLive[s])for(const f of (s>0?[17,19,21]:[18,20,22]))if(vis(p[f],.3))B.push([L.c,p[f],.018*k,.012*k]);}
   }
   for(const [a,b,c,s] of [[23,25,27,1],[24,26,28,-1]]){
     const L=limb(g,a,b,c);if(!L)continue;
@@ -912,7 +922,7 @@ function bodyMuscles(g,front){
   const {T,P,tl,e,hc,hx2,hu,p}=g,k=tl;
   const H=(x,y)=>add(hc,add(mul(hx2,x*e),mul(hu,y*e)));
   for(const s of [1,-1]){
-    if(g.headOk&&front)belly(H(s*.42,-.12),T(s*.06,.0),.035*k);
+    if(g.headOk&&front&&!(FR.ok&&FM))belly(H(s*.42,-.12),T(s*.06,.0),.035*k);
     if(front){
       fan(T(s*.86,.06),[T(s*.08,.0),T(s*.4,-.01),T(s*.08,.12),T(s*.06,.24),T(s*.1,.33),T(s*.4,.34)]);
       for(let i=0;i<4;i++){const y0=.43+i*.135;quadM(T(s*.04,y0),T(s*.24,y0),T(s*.23,y0+.12),T(s*.04,y0+.12))}
@@ -944,7 +954,7 @@ function bodyMuscles(g,front){
     else{belly(lerp(L.a,L.b,.1),lerp(L.a,L.b,.92),.055*k);
       if(L.c){belly(add(lerp(L.b,L.c,.05),mul(L.n2,.02*k)),add(lerp(L.b,L.c,.55),mul(L.n2,.01*k)),.035*k);belly(sub(lerp(L.b,L.c,.05),mul(L.n2,.02*k)),sub(lerp(L.b,L.c,.5),mul(L.n2,.01*k)),.035*k);tendon([lerp(L.b,L.c,.55),L.c],.015*k)}}
   }
-  if(front&&g.headOk)lab('שריר החזה-בריח-פטמי',lerp(H(.42,-.12),T(.06,0),.55),3,2);
+  if(front&&g.headOk&&!(FR.ok&&FM))lab('שריר החזה-בריח-פטמי',lerp(H(.42,-.12),T(.06,0),.55),3,2);
   if(front){lab('שריר החזה הגדול',T(-.45,.15),1);lab('שרירי הבטן',T(.14,.62),2);lab('שריר אלכסוני חיצוני',T(-.55,.68),3)}
   else{lab('שריר הטרפז',T(.25,.12),1);lab('הרחב הגבי',T(-.55,.6),2);lab('שריר העכוז',P(1.0,-.3),3)}
   const la=limb(g,12,14,16);if(la)lab(front?'שריר הדלתא':'שריר הדלתא',add(la.a,mul(la.n1,.03*k)),3);
@@ -1047,7 +1057,7 @@ function drawDemoPerson(d){
 
 /* ================= ORGANS (3D) ================= */
 const LIB=ORGAN_LIB();
-const ORG_N={pelvis:60,skull:84,brain:72,heart:72,lungs:64,liver:60,stomach:60,kidney:56,eye:52};
+const ORG_N={jaw:64,pelvis:60,skull:84,brain:72,heart:72,lungs:64,liver:60,stomach:60,kidney:56,eye:52};
 const ORG_HE={brain:'מוח',heart:'לב',lungs:'ריאות',liver:'כבד',stomach:'קיבה',kidney:'כליה',eye:'גלגל העין'};
 /* where each organ sits: torso slots are metres from the mid-point between the shoulders
    (x = the person's left, y = up, z = toward the front); head slots from between the ears */
@@ -1088,11 +1098,12 @@ function done(m){
   building='';for(let i=0;i<m.c1.length;i++)m.c1[i]=Math.pow(m.c1[i],2.2);
   /* 11.19: true head proportions. The model's face was about 2 cm short: ear canal to chin is
      ~11–12 cm and ear canal to the crown ~13 cm, so the jaw is lowered and the vault raised a little */
-  if(m.name==='skull'&&!m.stretched){m.stretched=1;const P=m.pos,N=m.nor;
+  if((m.name==='skull'||m.name==='jaw')&&!m.stretched){m.stretched=1;const P=m.pos,N=m.nor;
     for(let i=0;i<P.length;i+=3){const f=P[i+1]<0?SKY0:SKY1;P[i+1]*=f;
       N[i+1]/=f;const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l}}
   meshes.set(m.name,m);
   if(T3&&m.name==='pelvis')attachPelvis();
+  if(T3&&m.name==='jaw')attachJaw();
   if(T3)for(const ob of objs)if(ob.slot.o===m.name&&!ob.mesh)attach(ob);
   if(T3&&heldObj&&heldObj.o===m.name&&!heldObj.mesh)attachHeld();
   if(T3&&m.name==='skull'&&!skullMesh)attachSkull();
@@ -1144,7 +1155,8 @@ async function loadThree(){
   skullMat=new T3.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:0,side:T3.DoubleSide});
   /* 12.2: the skull turns to glass while vessels or nerves are shown, so what runs inside it is seen inside it */
   skullGlass=skullMat.clone();
-  attachSkull();attachPelvis();
+  attachSkull();attachPelvis();attachJaw();
+  FM=makeDyn(90000,new T3.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0,side:T3.DoubleSide}),skullScene);
   BD=makeDyn(42000,skullMat,skullScene);
   VD=makeDyn(60000,new T3.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.04,side:T3.DoubleSide}),scene);
   ND=makeDyn(50000,new T3.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:0,side:T3.DoubleSide}),scene);
@@ -1152,7 +1164,7 @@ async function loadThree(){
   for(const slot of SLOTS){const ob={slot,mesh:null};objs.push(ob);attach(ob)}
   heldObj={o:st.held,mesh:null};attachHeld();
 }
-for(const n of ['skull','heart','lungs','brain','liver','stomach','kidney','eye','pelvis'])want(n);
+for(const n of ['skull','heart','lungs','brain','liver','stomach','kidney','eye','pelvis','jaw'])want(n);
 /* 3D helpers on plain arrays */
 const v3=(a,b,c)=>[a,b,c],vs=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],vm=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
 const vx=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],vl=a=>Math.hypot(a[0],a[1],a[2]),vn=a=>{const l=vl(a)||1;return [a[0]/l,a[1]/l,a[2]/l]};
@@ -1248,7 +1260,10 @@ function placeOrgans(g,world,front,mirror,sc0){
   /* skull and its depth-only face share one matrix */
   if(headOn){const B=hd,A=g.hc,sc=.1*kh,M=[B.X[0]*sc,B.Y[0]*sc,B.Z[0]*sc,A.x, B.X[1]*sc,B.Y[1]*sc,B.Z[1]*sc,-A.y, B.X[2]*sc,B.Y[2]*sc,B.Z[2]*sc,0, 0,0,0,1];
     if(skullMesh){skullMesh.matrix.set(...M);skullMesh.matrixWorldNeedsUpdate=true}
-    if(faceOcc){faceOcc.matrix.set(...M);faceOcc.matrixWorldNeedsUpdate=true}}
+    if(faceOcc){faceOcc.matrix.set(...M);faceOcc.matrixWorldNeedsUpdate=true}
+    FR.jawA=(FR.jawA||0)+((st.jawT||0)*.42-(FR.jawA||0))*.35;FR.jaw=jawFrame(FR.jawA);
+    if(jawMesh){jawMesh.visible=!!(skullMesh&&skullMesh.visible);jawMesh.matrix.set(...FR.jaw,0,0,0,1);jawMesh.matrixWorldNeedsUpdate=true}
+    if(jawOcc){jawOcc.matrix.set(...FR.jaw,0,0,0,1);jawOcc.matrixWorldNeedsUpdate=true}}
   if(faceOcc)faceOcc.on=!!(headOn&&(st.org||st.ves||st.nrv));
   for(const ob of objs){
     const sl2=ob.slot,m=ob.mesh;if(!m)continue;
@@ -1277,7 +1292,7 @@ function placeOrgans(g,world,front,mirror,sc0){
     }
   }
 }
-function hideOrgans(){FR.ok=false;if(VD)VD.on=false;if(ND)ND.on=false;if(XD)XD.on=false;if(pelMesh)pelMesh.visible=false;for(const ob of objs){if(ob.mesh)ob.mesh.visible=false;ob.on=false;ob.scr=null;ob.sub=null}if(skullMesh)skullMesh.visible=false;if(faceOcc)faceOcc.on=false;skullScr=null}
+function hideOrgans(){FR.ok=false;if(jawMesh)jawMesh.visible=false;if(FM)FM.on=false;if(VD)VD.on=false;if(ND)ND.on=false;if(XD)XD.on=false;if(pelMesh)pelMesh.visible=false;for(const ob of objs){if(ob.mesh)ob.mesh.visible=false;ob.on=false;ob.scr=null;ob.sub=null}if(skullMesh)skullMesh.visible=false;if(faceOcc)faceOcc.on=false;skullScr=null}
 function placeHeld(g,t){
   if(heldObj&&heldObj.mesh)heldObj.mesh.visible=false;return; /* 11.13: organs are a body layer only, nothing floats over the hand */
   if(!T3){if(!t3Loading)loadThree();return}
@@ -1316,6 +1331,7 @@ function size3D(){
 function pass(which){
   for(const ob of objs)if(ob.mesh)ob.mesh.visible=!!ob.on&&((ob.slot.f==='torso')===(which==='torso'));
   if(faceOcc)faceOcc.visible=which==='head'&&!!faceOcc.on;
+  if(jawOcc)jawOcc.visible=which==='head'&&!!(faceOcc&&faceOcc.on);
   if(VD)VD.mesh.visible=which==='head'&&VD.on&&VD.ni>0;
   for(const d of [ND])if(d)d.mesh.visible=which==='head'&&d.on&&d.ni>0;
   if(heldObj&&heldObj.mesh)heldObj.mesh.visible=false;
@@ -1330,7 +1346,7 @@ function render3D(){
 }
 /* render the 3D skull and paint it into the 2D bone layer, so muscles and vessels still lie on top */
 const skull3D=()=>!!(renderer&&skullMesh&&skullMesh.visible);
-function drawSkull3D(){if(BD)BD.mesh.visible=false;size3D();renderer.render(skullScene,camera);ctx.drawImage(gl,0,0,W,H)}
+function drawSkull3D(){if(BD)BD.mesh.visible=false;if(FM)FM.mesh.visible=false;size3D();renderer.render(skullScene,camera);ctx.drawImage(gl,0,0,W,H)}
 
 /* ================= 12.0: 3D SKELETON AND CONNECTED VESSELS =================
    Both are rebuilt every frame as real 3D tubes and ellipsoids in the same screen space as the organs
@@ -1423,19 +1439,36 @@ function bodyBones3D(g,front,world){
   const E=(c,r,col=BONE3)=>D.ell(TO(c),TV([r[0],0,0]),TV([0,r[1],0]),TV([0,0,r[2]]),col);
   const tb=(pts,r0,r1,col=BONE3,caps=true)=>D.tube(pts.map(TO),r0*k,r1*k,col,8,caps);
   const ant=Math.sign(TV([0,0,1])[2])||1;
-  /* spine: 12 thoracic and 5 lumbar vertebrae, each with a body, a spinous and two transverse processes */
-  for(let j=0;j<17;j++){
-    const y=j<12?-.03-.024*j:-.294-.035*(j-11),w=j/16;
-    E([0,y,-.062],[.015+.013*w,.0085+.004*w,.012+.008*w]);
-    E([0,y-.01,-.09],[.0045,.008,.016+.004*w],BONE3B);
-    tb([[-.028-.012*w,y,-.074],[.028+.012*w,y,-.074]],.0042,.0042,BONE3B);
+  /* 12.4: a connected spine. Each vertebra has a cylindrical body, a vertebral arch round the canal, a spinous
+     and two transverse processes; the bodies are joined by intervertebral discs, the neck runs up into the
+     skull base and the lowest lumbar vertebra sits on the sacrum */
+  const DISC=lin('#bfd2d6');
+  const vert=(c,up,ax,az,rb,hb,sc,col=BONE3)=>{ /* c centre of the body; up, ax, az unit vectors (three space) */
+    const P=(a,b,u)=>[c[0]+ax[0]*a+az[0]*b+up[0]*u,c[1]+ax[1]*a+az[1]*b+up[1]*u,c[2]+ax[2]*a+az[2]*b+up[2]*u];
+    D.tube([P(0,0,-hb/2),P(0,0,hb/2)],rb,rb,col,12,false,1);
+    D.ell(P(0,0,hb/2),vk(ax,rb),vk(az,rb),vk(up,.0001+rb*.05),col,12,2);D.ell(P(0,0,-hb/2),vk(ax,rb),vk(az,rb),vk(up,.0001+rb*.05),col,12,2);
+    const back=-rb*.9,cw=rb*.75;
+    D.tube([P(-cw*.9,back,0),P(-cw,back-cw*.9,0),P(0,back-cw*1.5,0),P(cw,back-cw*.9,0),P(cw*.9,back,0)],sc*.0032,sc*.0032,BONE3B,6,false,3);
+    D.tube([P(0,back-cw*1.5,0),P(0,back-cw*1.5-sc*.022,-sc*.01)],sc*.0035,sc*.0026,BONE3B,6,true,1);
+    for(const sd of [1,-1])D.tube([P(sd*cw,back-cw*.9,0),P(sd*(cw+sc*.016),back-cw*.9-sc*.004,0)],sc*.003,sc*.0026,BONE3B,6,true,1);
+  };
+  const upT=vn(TV([0,1,0])),axT=vn(TV([1,0,0])),azT=vn(TV([0,0,1]));
+  const ys=[];for(let j=0;j<17;j++)ys.push(j<12?-.03-.024*j:-.294-.035*(j-11));
+  for(let j=0;j<17;j++){const w=j/16,y=ys[j],h=j<12?.017:.025,rb=(.013+.011*w)*k;
+    vert(TO([0,y,-.06]),upT,axT,azT,rb,h*k,k);
+    const yn=j<16?ys[j+1]:-.47,gap=(y-yn)-h;
+    D.tube([TO([0,y-h/2,-.06]),TO([0,y-h/2-gap,-.06])],rb*.97,rb*.97,DISC,12,false,1);
   }
+  if(pelMesh&&pelMesh.visible)D.tube([TO([0,-.47,-.06]),mapM(FR.pel,[0,.82,-.42])],.022*k,.022*k,DISC,12,false,2);
   /* neck: seven cervical vertebrae from the skull base down to the first thoracic */
   let cerv=null;
   if(g.headOk&&FR.headOn){
-    const a=HO([0,-.04,-.03]),b=TO([0,-.006,-.064]);
-    for(let i=0;i<7;i++){const c=vlerp(a,b,i/6);D.ell(c,TV([.012+.003*i/6,0,0]),TV([0,.0055,0]),TV([0,0,.011]),BONE3);
-      D.ell(vlerp(c,vs(c,TV([0,0,.022])),1),TV([.004,0,0]),TV([0,.005,0]),TV([0,0,.009]),BONE3B)}
+    const a=HO([0,-.045,-.03]),b=TO([0,-.008,-.06]),up=vn(vs(a,b)),az=vn(vs(azT,vk(up,azT[0]*up[0]+azT[1]*up[1]+azT[2]*up[2]))),ax=vn(vx(up,az));
+    const L=vl(vs(a,b)),step=L/7.2;
+    for(let i=0;i<7;i++){const c=vlerp(a,b,(i+.6)/7.4),rb=(.0095+.003*i/6)*k;
+      vert(c,up,ax,az,rb,step*.68,k*.8);
+      D.tube([vlerp(c,b,0).map((v,j)=>v-up[j]*step*.34),vlerp(c,b,0).map((v,j)=>v-up[j]*step*.66)],rb*.96,rb*.96,DISC,10,false,1)}
+    D.ell(a,vk(ax,.018*k),vk(az,.012*k),vk(up,.004*k),BONE3B,12,3); /* the atlas ring under the skull */
     cerv=vlerp(a,b,.5);
   }
   /* ribs: 12 pairs from the spine round the side to the sternum (7 true ribs), the costal margin
@@ -1473,7 +1506,8 @@ function bodyBones3D(g,front,world){
       D.tube([LP(add(L.b,o),zb),LP(add(L.c,o),zc)],.0065*k,.0095*k,BONE3,8,true);
       D.tube([LP(sub(L.b,o),zb),LP(sub(L.c,o),zc)],.0095*k,.005*k,BONE3,8,true);
       D.ell(LP(L.c,zc),perp3(L.n2,.018*k),along(L.b,L.c,.012*k),[0,0,.01*k],BONE3B);
-      handSkel3D(D,g,L,s,zc,k);
+      if(s<0){lab('רדיוס',add(lerp(L.b,L.c,.5),o),3,2);lab('אולנה',sub(lerp(L.b,L.c,.6),o),3,2)}
+      if(!handLive[s])handSkel3D(D,g,L,s,zc,k);
     }
   }
   for(const [a,b,c,s] of [[23,25,27,1],[24,26,28,-1]]){
@@ -1488,7 +1522,8 @@ function bodyBones3D(g,front,world){
     if(L.c){const o=mul(L.n2,.016*k);
       D.tube([LP(sub(L.b,mul(o,.3)),zb),LP(sub(L.c,mul(o,.3)),zc)],.016*k,.011*k,BONE3,8,true);
       D.tube([LP(add(L.b,o),zb-ant*.01*k),LP(add(L.c,o),zc-ant*.01*k)],.006*k,.0065*k,BONE3B,6,true);
-      if(s>0)tib=lerp(L.b,L.c,.4);
+      if(s>0){tib=lerp(L.b,L.c,.4);lab('שוקית',add(lerp(L.b,L.c,.5),o),3,2);lab('פיקה',L.b,3,2)}
+      if(s<0&&vis(p[30],.3))lab('עצם העקב',p[30],3,2);
       const t=s>0?31:32,h=s>0?29:30;
       if(vis(p[t],.3))D.tube([LP(L.c,zc),LP(p[t],zLm(world,t))],.013*k,.008*k,BONE3,8,true);
       if(vis(p[h],.3))D.tube([LP(L.c,zc),LP(p[h],zLm(world,h))],.014*k,.014*k,BONE3,8,true);
@@ -1507,6 +1542,8 @@ function bodyBones3D(g,front,world){
   if(front){lab('עצם הבריח',scr3(TO([.1,-.032,.05])),2);lab('עצם החזה',scr3(TO([0,-.16,.09])),2)}
   else{lab('עצם השכמה',scr3(TO([-.11,-.11,-.1])),2);lab('עמוד השדרה',scr3(TO([0,-.24,-.09])),2)}
   if(cerv)lab('חוליות צוואר',scr3(cerv),3,2);
+  lab(front?'דיסק בין-חולייתי':'חוליות גב',scr3(TO([0,-.16,front?-.06:-.1])),3,2);lab('חוליות מותניות',scr3(TO([0,-.4,front?-.06:-.1])),3,2);
+  skullLabels(front);
   if(pelMesh&&pelMesh.visible){lab('אגן',scr3(mapM(FR.pel,[-1.25,.85,.2])),2);if(!front)lab('עצם העצה',scr3(mapM(FR.pel,[0,.1,-.7])),3,2)}
   if(hum)lab('עצם הזרוע',hum,3);if(fem)lab('עצם הירך',fem,3);if(tib)lab('עצם השוקה',tib,3,2);
 }
@@ -1568,10 +1605,10 @@ function bodyVessels3D(g,front,world){
       if(detTarget>=2){
       T([SK([s*.6,-.32,.12]),SK([s*.68,-.08,.12]),SC([s*.74,.28,.12]),SC([s*.64,.66,.46])],rh(.0022),rh(.0012),ART3,s<0?['עורק רקתי שטחי',1,2]:null);
       T([SC([s*.74,.28,.12]),SC([s*.74,.6,-.15]),SC([s*.55,.96,-.3])],rh(.0015),rh(.001),ART3);
-      T([HO([s*.034,-.062,.022]),...faceVessels().art.map(q=>SK([s*q[0],q[1],q[2]]))],rh(.0016),rh(.0009),ART3,s>0?['עורק הפנים',4,1]:null,8,true,2);
+      T([HO([s*.034,-.062,.022]),...faceVessels().art.map(q=>SKF([s*q[0],q[1],q[2]]))],rh(.0016),rh(.0009),ART3,s>0?['עורק הפנים',4,1]:null,8,true,2);
       T([HO([s*.03,-.066,.0]),SK([s*.52,-.3,-.45]),SC([s*.35,.1,-.98]),SC([s*.2,.5,-1.02])],rh(.002),rh(.0012),ART3,s<0?['עורק העורף',2,2]:null);
       T([SK([s*.3,.42,.92]),SC([s*.32,.72,.74])],rh(.0011),rh(.0008),ART3);
-      T([...faceVessels().vein.map(q=>SK([s*q[0],q[1],q[2]])),HO([s*.04,-.088,.006])],rh(.0012),rh(.0018),VEN3,s<0?['וריד הפנים',4,2]:null,8,true,2);
+      T([...faceVessels().vein.map(q=>SKF([s*q[0],q[1],q[2]])),HO([s*.04,-.088,.006])],rh(.0012),rh(.0018),VEN3,s<0?['וריד הפנים',4,2]:null,8,true,2);
       T([SK([s*.64,-.36,-.06]),HO([s*.062,-.1,-.01]),TO([s*.075,0,.02]),TO([s*.09,-.036,.025])],rh(.002),rk(.0026),VEN3,s>0?['וריד הצוואר החיצוני',2,2]:null);
       }
       /* the eye and the inside of the skull are drawn see-through in orbitXray() */
@@ -1665,6 +1702,7 @@ function handSkel3D(D,g,L,s,z,k){
     for(let i=0;i<4;i++){const r0=(i?.0048-.0007*i:.0042)*k,r1=(i?.0042-.0007*i:.0055)*k;D.tube([P(seg[i]+.003,vv(i)),P(seg[i+1]-.003,vv(i+1))],r0,r1,BONE3,6,true)}
   }
   /* thumb: metacarpal and two phalanges, angled out */
+  if(s<0&&st.labels){const S=q=>V(q[0],-q[1]);lab('עצמות שורש כף היד',S(P(.02,.0)),3,2);lab('עצמות מסרק',S(P(.07,.0)),3,2);lab('פלנגות',S(P(.16,.005)),3,2)}
   const T=[[.03,.026],[.072,.05],[.105,.064],[.13,.072]];
   for(let i=0;i<3;i++)D.tube([P(T[i][0]+.003,T[i][1]),P(T[i+1][0]-.003,T[i+1][1])],(.0055-.001*i)*k,(.005-.001*i)*k,BONE3,6,true);
 }
@@ -1759,7 +1797,7 @@ function bodyNerves3D(g,front,world){
     /* face: trigeminal branches where they come out on the face, and the facial nerve fanning from the parotid */
     /* 12.3: the nerves of the face follow its surface, worked out once on the skull model */
     if(head){const FN=faceNerves();
-      for(const nv of FN)T(nv.pts.map(q=>SK([s*q[0],q[1],q[2]])),rh(nv.r0),rh(nv.r1),N,nv.lab&&(nv.side===0||nv.side===s)?[nv.lab,nv.li,nv.lv]:null,6,2);
+      for(const nv of FN)T(nv.pts.map(q=>SKF([s*q[0],q[1],q[2]])),rh(nv.r0),rh(nv.r1),N,nv.lab&&(nv.side===0||nv.side===s)?[nv.lab,nv.li,nv.lv]:null,6,2);
     }
   }
   D.flush();
@@ -1783,7 +1821,7 @@ function orbitXray(g,front){
         D.ell(gang,[rh(.006),0,0],[0,rh(.004),0],[0,0,rh(.004)],NRVX,8,4);
         T([gang,SK([s*.2,.12,.45]),SK([s*.24,.3,.75]),SK([s*.28,.4,.9])],rh(.0016),rh(.0012),NRVX,null,6);
         T([gang,SK([s*.24,-.03,.42]),SK([s*.25,-.06,.75]),SK([s*.25,-.08,1.0])],rh(.0016),rh(.0012),NRVX,null,6);
-        T([gang,SK([s*.33,-.22,.2]),SK([s*.45,-.48,.22]),SK([s*.44,-.72,.45]),SK([s*.3,-.8,.75]),SK([s*.2,-.76,.95])],rh(.0016),rh(.0012),NRVX,null,6);}
+        T([gang,SK([s*.33,-.22,.2]),SK([s*.45,-.48,.22]),SK([s*.44,-.72,.45]),SKF([s*.3,-.8,.75]),SKF([s*.2,-.76,.95])],rh(.0016),rh(.0012),NRVX,null,6);}
     }
     if(st.nrv&&brain){
       /* facial nerve: from the brainstem through the inner ear canal and out behind the ear */
@@ -1853,6 +1891,106 @@ function faceNerves(){
   FN_CACHE=N;return N;
 }
 
+/* ================= 12.4: OPENING JAW, FACIAL MUSCLES, CONNECTED SPINE =================
+   The lower jaw is its own mesh, hinged at the jaw joints; in the camera it follows the person's mouth
+   (MediaPipe face model, "jawOpen"), in the demo it opens now and then. Anything on the lower face
+   (muscles, nerves, vessels) is carried along with it smoothly. */
+let jawMesh=null,jawOcc=null,FM=null,faceLm=null,jawRaw=0,jawSeen=0;
+const FACE_MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+function attachJaw(){
+  if(jawMesh||!T3||!skullScene)return;const g=geom('jaw');if(!g)return;
+  jawMesh=new T3.Mesh(g,skullGlass);jawMesh.matrixAutoUpdate=false;jawMesh.visible=false;skullScene.add(jawMesh);
+  jawOcc=new T3.Mesh(g,new T3.MeshBasicMaterial({colorWrite:false,side:T3.DoubleSide}));jawOcc.matrixAutoUpdate=false;jawOcc.visible=false;jawOcc.renderOrder=-1;scene.add(jawOcc);
+}
+/* the jaw matrix: the skull's, turned about the line through both jaw joints */
+function jawFrame(a){
+  const M=FR.skull,P=[0,-.12*SKY0,0],c=Math.cos(a),s=Math.sin(a);
+  const Rq=q=>[q[0],P[1]+(q[1]-P[1])*c-(q[2]-P[2])*s,P[2]+(q[1]-P[1])*s+(q[2]-P[2])*c];
+  const o=Rq([0,0,0]),ex=vs(Rq([1,0,0]),o),ey=vs(Rq([0,1,0]),o),ez=vs(Rq([0,0,1]),o);
+  const L=v=>mapV(M,v),t=mapM(M,o),X=L(ex),Y=L(ey),Z=L(ez);
+  return [X[0],Y[0],Z[0],t[0],X[1],Y[1],Z[1],t[1],X[2],Y[2],Z[2],t[2]];
+}
+/* a point on the face, in skull model units: how much it moves with the jaw */
+const jawW=q=>clamp((-.46-q[1])/.14,0,1)*clamp((q[2]+.05)/.2,0,1);
+function SKF(q){const p=mapM(FR.skull,skS(q));if(!FR.jaw||!FR.jawA)return p;const w=jawW(q);if(!w)return p;const j=mapM(FR.jaw,skS(q));return vlerp(p,j,w)}
+
+/* ---------- facial muscles: each muscle is a bundle of fibres laid on the face ---------- */
+/* 12.6: the same reds as the body's muscle layer */
+const MUS3=[lin('#e0533d'),lin('#cf4733'),lin('#e86650')];
+let FMS_CACHE=null;
+function faceMuscleDefs(){
+  if(FMS_CACHE)return FMS_CACHE;
+  const f=(x,y,z)=>LIB.sdf('skull',x,y,z)+(y<-.4?0:0),fj=(x,y,z)=>Math.min(f(x,y,z),LIB.sdf('jaw',x,y,z)),e=.008;
+  const proj=(q,off)=>{let [x,y,z]=q;for(let i=0;i<14;i++){const d=fj(x,y,z)-off;if(Math.abs(d)<.002)break;
+    const gx=fj(x+e,y,z)-fj(x-e,y,z),gy=fj(x,y+e,z)-fj(x,y-e,z),gz=fj(x,y,z+e)-fj(x,y,z-e),l=Math.hypot(gx,gy,gz)||1;x-=gx/l*d;y-=gy/l*d;z-=gz/l*d}return [x,y,z]};
+  const at=(L,t)=>{if(L.length===1)return L[0];const u=t*(L.length-1),i=Math.min(L.length-2,Math.floor(u));return vlerp(L[i],L[i+1],u-i)};
+  const out=[];
+  /* a sheet of fibres from the origin line A to the insertion line B */
+  const sheet=(name,A,B,n,off,r,lv,bul=0,li=.5)=>{const F=[];
+    for(let i=0;i<n;i++){const t=n===1?.5:i/(n-1),a=at(A,t),b=at(B,t),m1=vlerp(a,b,.33),m2=vlerp(a,b,.66);
+      const ctrl=[a,m1,m2,b];F.push(crs(ctrl,3).map((q,j,arr)=>{const k=Math.sin(Math.PI*j/(arr.length-1));return proj(q,off+bul*k)}))}
+    out.push({name,F,r,lv,li});};
+  /* a ring muscle: concentric loops round the eye or the mouth */
+  const ring=(name,c,rx0,ry0,rx1,ry1,n,off,r,lv,tilt=0)=>{const F=[];
+    for(let i=0;i<n;i++){const t=i/(n-1),rx=rx0+(rx1-rx0)*t,ry=ry0+(ry1-ry0)*t,P=[];
+      for(let j=0;j<=28;j++){const a=j/28*Math.PI*2;P.push(proj([c[0]+Math.cos(a)*rx,c[1]+Math.sin(a)*ry+Math.cos(a)*tilt,c[2]+.15],off))}F.push(P)}
+    out.push({name,F,r,lv,li:.5,ring:true});};
+  sheet('שריר המצח',[[.04,.6,.86],[.24,.62,.82],[.44,.58,.7]],[[.04,.38,.94],[.24,.38,.92],[.44,.34,.78]],10,.045,.0016,1);
+  sheet('שריר הרקה',[[.62,.5,.4],[.72,.42,.05],[.7,.3,-.3]],[[.55,-.2,.34]],11,.035,.0022,1,.02);
+  ring('שריר טבעתי של העין',[.3,.14,.9],.15,.12,.28,.24,6,.045,.0016,1,-.02);
+  sheet('שריר האף',[[.1,.02,1.0],[.12,-.1,1.0]],[[.02,.12,1.05],[.02,-.02,1.08]],4,.04,.0012,2);
+  sheet('מרים השפה העליונה',[[.16,.02,.98],[.3,-.0,.93]],[[.1,-.44,1.03],[.2,-.45,1.0]],6,.05,.0015,2);
+  sheet('שריר הלחי הקטן',[[.4,-.03,.8],[.44,-.06,.76]],[[.2,-.44,1.0],[.22,-.46,1.0]],4,.05,.0015,2);
+  sheet('שריר הלחי הגדול',[[.46,-.06,.74],[.52,-.12,.7]],[[.26,-.53,.96],[.27,-.56,.95]],6,.055,.0017,1);
+  sheet('שריר הלעיסה',[[.52,-.1,.55],[.62,-.1,.22]],[[.48,-.74,.5],[.56,-.66,.12]],10,.03,.0024,1,.03);
+  sheet('שריר החצוצרן',[[.42,-.45,.6],[.44,-.7,.55]],[[.28,-.52,.92],[.28,-.65,.92]],7,.03,.0016,2);
+  sheet('שריר הצחוק',[[.5,-.62,.62],[.48,-.55,.66]],[[.27,-.58,.95]],4,.055,.0013,2);
+  ring('שריר טבעתי של הפה',[0,-.6,.92],.12,.05,.26,.16,6,.05,.0018,1);
+  sheet('מוריד זווית הפה',[[.34,-.93,.76],[.44,-.88,.58]],[[.27,-.6,.95]],5,.05,.0016,2);
+  sheet('מוריד השפה התחתונה',[[.16,-.92,.9],[.28,-.9,.84]],[[.07,-.68,1.02],[.16,-.67,1.0]],5,.05,.0015,2);
+  sheet('שריר הסנטר',[[.04,-.73,1.0],[.1,-.75,.98]],[[.04,-.92,1.0],[.1,-.92,.97]],3,.05,.0015,2);
+  FMS_CACHE=out;return out;
+}
+function faceMuscles3D(g,front){
+  const D=FM;D.reset();D.on=false;
+  if(!(st.mus&&front&&FR.headOn&&g.headOk)){D.flush();return}
+  D.on=true;const kh=FR.kh,k=FR.k,TO=q=>mapM(FR.tor,q),TV=q=>mapV(FR.tor,q);
+  for(const s of [1,-1])for(const m of faceMuscleDefs()){
+    m.F.forEach((P,i)=>D.tube(P.map(q=>SKF([s*q[0],q[1],q[2]])),m.r*kh,m.r*kh,MUS3[i%3],6,!m.ring,2));
+    if(st.labels&&(s<0)===(m.name.length%2===0)){const P=m.F[Math.floor(m.F.length/2)],q=P[Math.floor(P.length*m.li)];lab(m.name,scr3(SKF([s*q[0],q[1],q[2]])),2,m.lv)}
+  }
+  /* sternocleidomastoid and platysma: from the head down to the chest, so between the two frames */
+  const ant=vn(TV([0,0,1]));
+  for(const s of [1,-1]){
+    const mast=[[.58,-.3,-.18],[.62,-.34,-.08],[.6,-.36,.02]].map(q=>SKF([s*q[0],q[1],q[2]]));
+    const ins=[TO([s*.022,-.055,.09]),TO([s*.035,-.05,.088]),TO([s*.055,-.042,.085]),TO([s*.075,-.035,.08])];
+    for(let i=0;i<8;i++){const t=i/7,a=mast[Math.min(2,Math.round(t*2))],b=ins[Math.min(3,Math.round(t*3))],m=vlerp(a,b,.5);
+      const bul=vk(ant,.012*k);D.tube([a,vlerp(a,b,.25).map((v,j)=>v+bul[j]*.6),m.map((v,j)=>v+bul[j]),vlerp(a,b,.75).map((v,j)=>v+bul[j]*.6),b],.0028*k,.0024*k,MUS3[i%3],6,true,3)}
+    if(st.labels&&s<0)lab('שריר החזה-בריח-פטמי',scr3(vlerp(mast[1],ins[1],.45)),2,1);
+    /* 12.6: the platysma is a skin-thin sheet; drawn as fibres it read as cords to the shoulders, so it is left out */
+  }
+  D.flush();
+}
+
+/* ---------- names for the bones of the skull, hand and spine ---------- */
+function skullLabels(front){
+  if(!FR.headOn)return;
+  const L=front?[['עצם המצח',[.32,.52,.8],1],['עצם הלחי',[.52,-.08,.72],1],['לסת עליונה',[-.26,-.32,.9],2],['עצם האף',[0,.08,1.04],2],
+    ['עצם הרקה',[-.7,.05,.05],2],['עצם הקודקוד',[-.55,.85,-.2],2],['שיניים',[.12,-.52,1.0],2]]:
+    [['עצם העורף',[0,.25,-1.02],1],['עצם הקודקוד',[.5,.85,-.3],1],['עצם הרקה',[.7,.05,-.1],2]];
+  for(const [t,q,lv] of L)lab(t,scr3(SKF(q)),2,lv);
+}
+
+/* 12.7: the area a raised hand and its forearm cover on screen. A label of something behind it (a clavicle,
+   a lung) is not shown there; the arm's own labels stay */
+const ARM_LAB=new Set(['עצם הזרוע','עורק הזרוע','וריד צפלי','שריר דו-ראשי','שריר תלת-ראשי','שריר הדלתא','עצב מדיאני','עצב אולנרי','עצב רדיאלי','עורק תת-בריחי','רדיוס','אולנה']);
+function segD(q,a,b){const ab=sub(b,a),t=clamp(dot(sub(q,a),ab)/(dot(ab,ab)||1),0,1);return len(sub(q,add(a,mul(ab,t))))}
+function armOccluder(hand,bp,live){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of hand){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+  const pad=.12*Math.max(x1-x0,y1-y0),r=.5*len(sub(hand[9],hand[0]));
+  const segs=[];for(const [e,s] of [[13,1],[14,-1]])if(live[s]&&vis(bp[e],.3))segs.push([hand[0],bp[e]]);
+  return q=>(q.x>x0-pad&&q.x<x1+pad&&q.y>y0-pad&&q.y<y1+pad)||segs.some(([a,b])=>segD(q,a,b)<r);
+}
 /* ---------- labels ---------- */
 function barTop(){const b=$('#bar');return (b.classList.contains('hide')||b.classList.contains('min'))?H-20:b.getBoundingClientRect().top+10}
 const DET_TXT=['●○○','●●○','●●●'];
@@ -1865,9 +2003,9 @@ function drawLabels(c,maxN){
   {const now=performance.now(),dt=Math.min(500,now-(drawLabels.t||now));drawLabels.t=now;detD+=(detTarget-detD)*(1-Math.exp(-dt/350))}updateDetPill();
   if(!st.labels||st.lang==='off'){labels.length=0;return}
   const D=detD,fa=(x,l)=>clamp((x-(l-.2))/.2,0,1);
-  if(!maxN)maxN=D<.5?4:D<1.5?7:11;
+  if(!maxN)maxN=D<.5?4:D<1.5?6:10;
   const bot=barTop()-10,placed=[];let n=0;
-  labels.sort((a,b)=>a[3]-b[3]||a[2]-b[2]);
+  {const cx=W/2,cy=H*.45,dd=q=>Math.hypot(q.x-cx,q.y-cy)/Math.max(W,H);labels.sort((a,b)=>a[3]-b[3]||a[2]-b[2]||dd(a[1])-dd(b[1]))}
   const HE='600 13px Heebo,system-ui,sans-serif',LA='italic 500 11.5px Georgia,"Times New Roman",serif',FT='400 11px Heebo,system-ui,sans-serif';
   for(const [t,pt,pr,lv] of labels){
     if(n>=maxN)break;
@@ -1910,6 +2048,10 @@ function detect(t){
   if(doPose){try{const r=poseLm.detectForVideo(video,now);
     if(r.landmarks&&r.landmarks.length){poseRaw=r.landmarks[0];poseWorld=r.worldLandmarks&&r.worldLandmarks[0];poseSeen=t}
     else if(t-poseSeen>500)poseRaw=null}catch(e){}}
+  /* 12.4: the mouth, every third frame, so the jaw opens with the person's */
+  if(faceLm&&poseRaw&&vframe%3===0){try{const r=faceLm.detectForVideo(video,now);
+    const b=r.faceBlendshapes&&r.faceBlendshapes[0];if(b){const c=b.categories.find(q=>q.categoryName==='jawOpen');if(c){jawRaw=c.score;jawSeen=t}}}catch(e){}}
+  if(st.mode==='cam')st.jawT=t-jawSeen<800?clamp((jawRaw-.06)/.55,0,1):0;
   if(doHand){try{const r=handLm.detectForVideo(video,now);
     if(r.landmarks&&r.landmarks.length){handRaw=r.landmarks[0];handHits++;handLabel=(r.handedness&&r.handedness[0]&&r.handedness[0][0]&&r.handedness[0][0].categoryName)||'Right';handSeen=t}
     else{handHits=0;if(t-handSeen>500)handRaw=null}}catch(e){}}
@@ -1950,7 +2092,26 @@ function loop(t){
       const a=V((handRaw[5].x-handRaw[0].x)*vw,(handRaw[5].y-handRaw[0].y)*vh),b=V((handRaw[17].x-handRaw[0].x)*vw,(handRaw[17].y-handRaw[0].y)*vh);
       const cross=a.x*b.y-a.y*b.x,trueHand=handLabel==='Left'?'Right':'Left';palm=trueHand==='Right'?cross<0:cross>0;
     }
-    if(poseRaw&&t-poseSeen<600&&(!hasVis||(poseRaw[11].visibility>.5&&poseRaw[12].visibility>.5))){
+    /* 12.7: a body is shown only when it is really there. Both shoulders must be seen clearly, plus the hips or
+       the face; a hand close to the camera (big next to the shoulders, or covering the face points) means the
+       pose model is guessing a body from an arm, so the hand layers are shown instead. A short smoothing keeps
+       the switch from flickering. */
+    bodyHint='';
+    if(poseRaw&&t-poseSeen<600){
+      const pv=(i,th=.65)=>!hasVis||poseRaw[i].visibility>th;
+      let ok=pv(11)&&pv(12)&&((pv(23,.55)&&pv(24,.55))||(pv(0)&&pv(2)&&pv(5)));
+      const sw=Math.hypot((poseRaw[11].x-poseRaw[12].x)*vw,(poseRaw[11].y-poseRaw[12].y)*vh);
+      if(ok&&sw<20)ok=false;
+      if(ok&&hand){
+        const hl=Math.hypot((handRaw[9].x-handRaw[0].x)*vw,(handRaw[9].y-handRaw[0].y)*vh);
+        let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of handRaw){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+        const px=(x1-x0)*.15,py=(y1-y0)*.15,n=poseRaw[0];
+        const onFace=n.x>x0-px&&n.x<x1+px&&n.y>y0-py&&n.y<y1+py;
+        if(hl>sw*.6||onFace){ok=false;bodyHint='close'}
+      }else if(!ok&&pv(11,.5)&&pv(12,.5))bodyHint='far';
+      bodyScore=bodyScore*.7+(ok?.3:0);
+    }else bodyScore*=.7;
+    if(poseRaw&&t-poseSeen<600&&bodyScore>.5){
       const rawFront=poseRaw[11].x>poseRaw[12].x,nv=hasVis?poseRaw[0].visibility:1;
       body={raw:poseRaw,world:poseWorld,rawFront,ev:(nv-.45)*2+(rawFront?.3:-.3)};
     }
@@ -1959,7 +2120,7 @@ function loop(t){
     gr.addColorStop(0,'#3a2c26');gr.addColorStop(1,'#0b0c0f');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
     if(st.mode!=='cam'){
       if(st.track==='hand'){hand=demoHand(t);const a=sub(hand[5],hand[0]),b=sub(hand[17],hand[0]);palm=(a.x*b.y-a.y*b.x)<0}
-      else{const d=demoBody(t);drawDemoPerson(d);body={scr:d.scr,raw:d.raw,world:d.world,rawFront:d.front,ev:d.front?1:-1,demo:true}}
+      else{const d=demoBody(t);drawDemoPerson(d);st.jawT=Math.pow(Math.max(0,Math.sin(t/1000*.9)),3);body={scr:d.scr,raw:d.raw,world:d.world,rawFront:d.front,ev:d.front?1:-1,demo:true}}
     }
   }
   ctx.fillStyle=`rgba(0,0,0,${st.dim})`;ctx.fillRect(0,0,W,H);
@@ -1973,7 +2134,7 @@ function loop(t){
     hideOrgans();
     const {g,isPalm}=drawHand(hand,palm,true);
     if(g){center=g.c;setDetail(Math.log2(Math.max(.01,g.S/minD)/.17)+1)}maxN=0;placeHeld(null,t);
-    setStatus((st.mode==='cam'?'':'הדגמה · ')+'יד · '+(isPalm?'כף היד':'גב היד')+'');
+    setStatus((st.mode==='cam'?'':'הדגמה · ')+'יד · '+(isPalm?'כף היד':'גב היד')+(bodyHint==='close'&&st.track!=='hand'?' · התרחקו כדי לראות את כל הגוף':''));
   }else if(active==='body'){
     if(heldObj&&heldObj.mesh)heldObj.mesh.visible=false;
     frontScore=frontScore*.85+(body.ev>0?1:0)*.15;
@@ -1993,22 +2154,32 @@ function loop(t){
       placeOrgans(g,world,front,mirror,sc0);
       if(st.org&&!(st.bones&&FR.ok&&BD))drawTorsoOrgans();
       if(FR.ok&&XD)orbitXray(g,front);
+      if(FR.ok&&FM)faceMuscles3D(g,front);
+      /* 12.7: a tracked hand on a pose wrist replaces that side's pose-built hand, so only one hand is drawn */
+      handLive={};occ=null;
+      if(hand&&st.track==='auto'){
+        const hs=len(sub(hand[9],hand[0]));
+        for(const [w,s] of [[15,1],[16,-1]])if(vis(bsm[w],.3)&&len(sub(bsm[w],hand[0]))<Math.max(60,hs*1.6,g.sw*.3))handLive[s]=true;
+        occ=armOccluder(hand,bsm,handLive);
+      }
       if(st.bones){ctx.globalAlpha=.93;if(FR.ok&&BD)bodyBones3D(g,front,world);else bodyBones(g,front)}
-      else if(FR.ok&&XD&&XD.on){BD.mesh.visible=false;size3D();renderer.render(skullScene,camera);ctx.globalAlpha=1;ctx.drawImage(gl,0,0,W,H)}
+      else if(FR.ok&&((XD&&XD.on)||(FM&&FM.on))){BD.mesh.visible=false;size3D();renderer.render(skullScene,camera);ctx.globalAlpha=1;ctx.drawImage(gl,0,0,W,H)}
       /* with the organs on, the muscles are see-through so the organs show under them */
       if(st.mus){ctx.globalAlpha=st.org?.55:st.bones?.78:.9;bodyMuscles(g,front)}
       if(st.ves){ctx.globalAlpha=.95;if(FR.ok&&VD)bodyVessels3D(g,front,world);else bodyVessels(g,front)}else if(VD)VD.on=false;
       if(st.nrv&&FR.ok&&ND)bodyNerves3D(g,front,world);else if(ND)ND.on=false;
 
       ctx.globalAlpha=1;
-      if(hand&&st.track==='auto'){const n0=labels.length;drawHand(hand,palm,false);for(let i=n0;i<labels.length;i++){labels[i][2]=4;labels[i][3]=2}}else sm=null;
+      let h0=-1,h1=-1;
+      if(hand&&st.track==='auto'){h0=labels.length;drawHand(hand,palm,false);h1=labels.length;for(let i=h0;i<h1;i++){labels[i][2]=4;labels[i][3]=2}}else sm=null;
       if(st.org)for(const ob of objs){if(ob.scr)for(const [tx,pt,lv] of ob.scr)lab(tx,pt,0,lv);if(ob.sub)for(const [tx,pt] of ob.sub)lab(tx,pt,3,2)}
+      if(occ){const keep=labels.filter((L,i)=>(i>=h0&&i<h1)||ARM_LAB.has(L[0])||!occ(L[1]));labels.length=0;labels.push(...keep)}
       center=g.c;maxN=0;
     }else hideOrgans();
     setStatus((st.mode==='cam'?'':'הדגמה · ')+'גוף · '+(front?'מבט קדמי':'מבט אחורי')+(hand&&st.track==='auto'?' + יד':''));
   }else{
     hideOrgans();if(heldObj&&heldObj.mesh)heldObj.mesh.visible=false;sm=null;bsm=null;
-    if(st.mode==='cam')setStatus(loading?'טוען מודל זיהוי…':st.track==='hand'?'כוונו את המצלמה אל היד':st.track==='body'?'כוונו את המצלמה אל אדם במרחק 2–3 מטרים':'כוונו את המצלמה אל אדם או אל יד');
+    if(st.mode==='cam')setStatus(loading?'טוען מודל זיהוי…':st.track==='hand'?'כוונו את המצלמה אל היד':bodyHint?'התרחקו: הכתפיים והראש או הירכיים צריכים להיכנס לפריים':st.track==='body'?'כוונו את המצלמה אל אדם במרחק 2–3 מטרים':'כוונו את המצלמה אל אדם או אל יד');
   }
   if(st.org&&active==='body'){
     if(t3Fail)setStatus('האיברים לא נטענו (אין תלת-ממד בדפדפן או אין רשת)');
@@ -2032,7 +2203,8 @@ async function loadModels(){
     const mk=async(Cls,opts)=>{try{return await Cls.createFromOptions(fs,opts('GPU'))}catch(e){return await Cls.createFromOptions(fs,opts('CPU'))}};
     const handP=mk(vision.HandLandmarker,d=>({baseOptions:{modelAssetPath:HAND_MODEL,delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5})).then(x=>handLm=x).catch(()=>{});
     const poseP=mk(vision.PoseLandmarker,d=>({baseOptions:{modelAssetPath:POSE_MODEL,delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5})).then(x=>poseLm=x).catch(()=>{});
-    await Promise.all([handP,poseP]);
+    const faceP=mk(vision.FaceLandmarker,d=>({baseOptions:{modelAssetPath:FACE_MODEL,delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true})).then(x=>faceLm=x).catch(()=>{});
+    await Promise.all([handP,poseP,faceP]);
     if(!handLm&&!poseLm)throw new Error('none');
   }catch(e){fail('לא הצלחתי לטעון את מודל הזיהוי. בדקו חיבור לאינטרנט ונסו שוב.')}
   loading=false;
